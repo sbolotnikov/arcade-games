@@ -331,10 +331,37 @@ const DotsIcon: React.FC = () => (
     </motion.div>
 );
 
+const BOARD_GAME_ICONS: Record<string, React.FC> = {
+    'tile-rummy': () => (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-rose-300" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="6" width="8" height="14" rx="2" />
+            <rect x="13" y="4" width="8" height="14" rx="2" />
+            <path d="m6 11 1-1v6m9-7h2l-2 3h2v2h-2" />
+        </svg>
+    ),
+    chess: () => (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-amber-200" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 20h14v-3H5zm2-3c0-3 3-4 5-6l-3 1-2 2-3-2 2-5 4-3V2l3 2c5 1 6 6 5 13" />
+            <circle cx="9" cy="7.5" r=".7" fill="currentColor" stroke="none" />
+        </svg>
+    ),
+    checkers: () => (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-teal-300" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <ellipse cx="12" cy="9" rx="9" ry="4.5" />
+            <ellipse cx="12" cy="9" rx="5" ry="2" />
+            <path d="M3 9v6c0 2.5 4 4.5 9 4.5s9-2 9-4.5V9" />
+        </svg>
+    ),
+    'russian-checkers': () => (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-sky-300" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <ellipse cx="12" cy="13" rx="9" ry="4.5" />
+            <path d="M3 13v3c0 2.5 4 4.5 9 4.5s9-2 9-4.5v-3M8 12l-1-6 3 2 2-4 2 4 3-2-1 6z" />
+        </svg>
+    ),
+};
+
 const GAME_ICONS: Record<string, React.FC> = {
-    'tile-rummy': () => <span aria-hidden className="rounded bg-stone-100 px-1 font-bold text-rose-700">12</span>,
-    chess: () => <span aria-hidden className="text-2xl leading-none text-amber-200">?</span>,
-    checkers: () => <span aria-hidden className="text-2xl leading-none text-teal-300">?</span>,
+    ...BOARD_GAME_ICONS,
     dots: DotsIcon,
     bejeweled: BejeweledIcon,
     '1942': Game1942Icon,
@@ -364,6 +391,7 @@ const ALL_GAMES: GameMeta[] = [
     { id: 'tile-rummy', category: 'puzzle', badgeEmoji: '??' },
     { id: 'chess', category: 'puzzle', badgeEmoji: '?' },
     { id: 'checkers', category: 'puzzle', badgeEmoji: '?' },
+    { id: 'russian-checkers', category: 'puzzle', badgeEmoji: '' },
     { id: 'dots', category: 'puzzle', badgeEmoji: '🔵' },
     { id: 'bejeweled', category: 'puzzle', badgeEmoji: '💎' },
     { id: '1942', category: 'action', badgeEmoji: '✈️' },
@@ -651,13 +679,14 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
                     </span>
                     {ALL_GAMES.map(g => {
                         const info = GAME_DESCRIPTIONS[g.id];
+                        const Icon = BOARD_GAME_ICONS[g.id];
                         return (
                             <button
                                 key={g.id}
                                 onClick={() => scrollToGame(g.id)}
                                 className="flex-shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-cyan-300 hover:border-cyan-400 transition-colors flex items-center gap-1"
                             >
-                                <span>{g.badgeEmoji}</span>
+                                {Icon ? <span className="[&_svg]:size-4"><Icon /></span> : <span>{g.badgeEmoji}</span>}
                                 <span>{info?.title || g.id}</span>
                             </button>
                         );

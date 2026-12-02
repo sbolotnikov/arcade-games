@@ -1,13 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { OthelloBoard, OthelloCell, OthelloDisc, OthelloMove, OthelloBrainStats } from '../types';
+import type { OthelloBoard, OthelloDisc, OthelloMove, OthelloBrainStats } from '../types';
+
+import { createInitialBoard, getValidMoves, chooseOthelloMove } from '../utils/othello';
+
+export { createInitialBoard, getFlippedDiscs, getValidMoves } from '../utils/othello';
 
 const BOARD_SIZE = 8;
-
-const DIRECTIONS = [
-    [-1, -1], [-1, 0], [-1, 1],
-    [0, -1],           [0, 1],
-    [1, -1],  [1, 0],  [1, 1]
-];
 
 // Baseline heuristic matrix for Othello
 const DEFAULT_WEIGHTS: number[][] = [
@@ -46,57 +44,6 @@ const loadBrainStats = (): OthelloBrainStats => {
         weights: DEFAULT_WEIGHTS.map(row => [...row]),
         lastLog: ['Neural AI initialized with baseline strategic heuristics.']
     };
-};
-
-export const createInitialBoard = (): OthelloBoard => {
-    const board: OthelloBoard = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
-    board[3][3] = 'W';
-    board[3][4] = 'B';
-    board[4][3] = 'B';
-    board[4][4] = 'W';
-    return board;
-};
-
-// Check and collect flipped discs for a prospective move
-export const getFlippedDiscs = (board: OthelloBoard, row: number, col: number, player: OthelloDisc): { row: number; col: number }[] => {
-    if (board[row][col] !== null) return [];
-
-    const opponent: OthelloDisc = player === 'B' ? 'W' : 'B';
-    const flipped: { row: number; col: number }[] = [];
-
-    for (const [dr, dc] of DIRECTIONS) {
-        let r = row + dr;
-        let c = col + dc;
-        const dirFlipped: { row: number; col: number }[] = [];
-
-        while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === opponent) {
-            dirFlipped.push({ row: r, col: c });
-            r += dr;
-            c += dc;
-        }
-
-        if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player && dirFlipped.length > 0) {
-            flipped.push(...dirFlipped);
-        }
-    }
-
-    return flipped;
-};
-
-// Calculate all legal moves for a given player
-export const getValidMoves = (board: OthelloBoard, player: OthelloDisc): OthelloMove[] => {
-    const validMoves: OthelloMove[] = [];
-    for (let r = 0; r < BOARD_SIZE; r++) {
-        for (let c = 0; c < BOARD_SIZE; c++) {
-            if (board[r][c] === null) {
-                const flipped = getFlippedDiscs(board, r, c, player);
-                if (flipped.length > 0) {
-                    validMoves.push({ row: r, col: c, flipped });
-                }
-            }
-        }
-    }
-    return validMoves;
 };
 
 // Sound synthesizer using Web Audio API
@@ -280,101 +227,6 @@ export const useOthelloGame = () => {
         });
     }, [updateBrain]);
 
-    // AI Move Selection using learned weights and Minimax
-    const evaluateBoard = useCallback((b: OthelloBoard, forPlayer: OthelloDisc, weights: number[][]): number => {
-        const opp: OthelloDisc = forPlayer === 'B' ? 'W' : 'B';
-        let score = 0;
-        let myDiscs = 0;
-        let oppDiscs = 0;
-
-        for (let r = 0; r < BOARD_SIZE; r++) {
-            for (let c = 0; c < BOARD_SIZE; c++) {
-                if (b[r][c] === forPlayer) {
-                    score += weights[r][c];
-                    myDiscs++;
-                } else if (b[r][c] === opp) {
-                    score -= weights[r][c];
-                    oppDiscs++;
-                }
-            }
-        }
-
-        // Mobility factor: having more moves is very strong in Othello
-        const myMobility = getValidMoves(b, forPlayer).length;
-        const oppMobility = getValidMoves(b, opp).length;
-        score += (myMobility - oppMobility) * 8;
-
-        // In endgame (< 16 empty squares), shift weight toward disc maximization
-        const totalDiscs = myDiscs + oppDiscs;
-        if (totalDiscs > 48) {
-            score += (myDiscs - oppDiscs) * 15;
-        }
-
-        return score;
-    }, []);
-
-    const findBestAiMove = useCallback((b: OthelloBoard, aiDisc: OthelloDisc, depth: number): OthelloMove | null => {
-        const validMoves = getValidMoves(b, aiDisc);
-        if (validMoves.length === 0) return null;
-
-        // If rookie, choose based purely on direct learned square weight + flips
-        if (aiDifficulty === 'rookie') {
-            let bestMove = validMoves[0];
-            let bestVal = -Infinity;
-            for (const move of validMoves) {
-                const val = brainStats.weights[move.row][move.col] + move.flipped.length * 2;
-                if (val > bestVal) {
-                    bestVal = val;
-                    bestMove = move;
-                }
-            }
-            return bestMove;
-        }
-
-        let bestMove: OthelloMove = validMoves[0];
-        let bestScore = -Infinity;
-
-        for (const move of validMoves) {
-            // Clone board and apply move
-            const nextBoard = b.map(row => [...row]);
-            nextBoard[move.row][move.col] = aiDisc;
-            for (const f of move.flipped) {
-                nextBoard[f.row][f.col] = aiDisc;
-            }
-
-            // Minimax evaluation
-            let score = 0;
-            if (depth <= 1) {
-                score = evaluateBoard(nextBoard, aiDisc, brainStats.weights);
-            } else {
-                const opponentDisc: OthelloDisc = aiDisc === 'B' ? 'W' : 'B';
-                const oppMoves = getValidMoves(nextBoard, opponentDisc);
-                if (oppMoves.length === 0) {
-                    score = evaluateBoard(nextBoard, aiDisc, brainStats.weights) + 50;
-                } else {
-                    let minOppScore = Infinity;
-                    for (const oppMove of oppMoves) {
-                        const oppBoard = nextBoard.map(row => [...row]);
-                        oppBoard[oppMove.row][oppMove.col] = opponentDisc;
-                        for (const f of oppMove.flipped) {
-                            oppBoard[f.row][f.col] = opponentDisc;
-                        }
-                        const s = evaluateBoard(oppBoard, aiDisc, brainStats.weights);
-                        if (s < minOppScore) minOppScore = s;
-                    }
-                    score = minOppScore;
-                }
-            }
-
-            if (score > bestScore) {
-                bestScore = score;
-                bestMove = move;
-            }
-        }
-
-        return bestMove;
-    }, [aiDifficulty, brainStats.weights, evaluateBoard]);
-
     // Handle disc placement
     const executeMove = useCallback((move: OthelloMove, movingPlayer: OthelloDisc) => {
         // Immediately cancel any thinking state
@@ -476,8 +328,7 @@ export const useOthelloGame = () => {
         if (!isTwoPlayer && turn === aiColor) {
             setIsAiThinking(true);
             const thinkTimer = setTimeout(() => {
-                const depth = aiDifficulty === 'grandmaster' ? 3 : aiDifficulty === 'adaptive' ? 2 : 1;
-                const bestMove = findBestAiMove(board, aiColor, depth);
+                const bestMove = chooseOthelloMove(board, aiColor, brainStats.weights, aiDifficulty);
                 
                 setIsAiThinking(false);
 
@@ -502,7 +353,7 @@ export const useOthelloGame = () => {
         } else {
             setIsAiThinking(false);
         }
-    }, [isTwoPlayer, turn, aiColor, isGameOver, isTraining, board, aiDifficulty, playerColor, findBestAiMove, executeMove]);
+    }, [isTwoPlayer, turn, aiColor, isGameOver, isTraining, board, aiDifficulty, playerColor, brainStats.weights, executeMove]);
 
     // Self-Play AI Simulation for fast learning
     const simulateSelfPlay = useCallback((gamesCount: number = 5) => {
@@ -518,7 +369,7 @@ export const useOthelloGame = () => {
                     const validMoves = getValidMoves(workingBoard, simTurn);
                     if (validMoves.length > 0) {
                         passes = 0;
-                        const move = findBestAiMove(workingBoard, simTurn, 1) || validMoves[0];
+                        const move = chooseOthelloMove(workingBoard, simTurn, brainStats.weights, aiDifficulty, true) || validMoves[0];
                         workingBoard[move.row][move.col] = simTurn;
                         for (const f of move.flipped) {
                             workingBoard[f.row][f.col] = simTurn;
@@ -533,7 +384,7 @@ export const useOthelloGame = () => {
             }
             setIsTraining(false);
         }, 100);
-    }, [findBestAiMove, applyReinforcementLearning]);
+    }, [aiDifficulty, brainStats.weights, applyReinforcementLearning]);
 
     // Reset AI brain back to baseline
     const resetBrain = useCallback(() => {

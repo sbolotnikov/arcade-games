@@ -1,14 +1,14 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import {
-    checkersMoves, moveChecker, newCheckers,
+    checkersDraw, checkersMoves, moveChecker, newCheckers,
     type Checker, type CheckersMove, type Side,
 } from '@/utils/checkers';
 
-type Game = 'chess' | 'checkers';
+type Game = 'chess' | 'checkers' | 'russian-checkers';
 type BoardMove =
     | { game: 'chess'; from: number; to: number; move: Move }
     | ({ game: 'checkers' } & CheckersMove);
@@ -43,10 +43,12 @@ function chessMoveScore(move: Move) {
 }
 
 export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => void }) {
+    const variant = game === 'russian-checkers' ? 'russian' : 'american';
+    const title = game === 'chess' ? 'Chess' : game === 'russian-checkers' ? 'Russian Checkers' : 'Checkers';
     const [mode, setMode] = useState<'local' | 'computer'>('local');
     const [playerSide, setPlayerSide] = useState<Side>(game === 'chess' ? 'w' : 'b');
     const [chessHistory, setChessHistory] = useState<string[]>([]);
-    const [checkers, setCheckers] = useState(newCheckers);
+    const [checkers, setCheckers] = useState(() => newCheckers(variant));
     const [selected, setSelected] = useState<number | null>(null);
     const [promotion, setPromotion] = useState<BoardMove[]>([]);
     const [undoHistory, setUndoHistory] = useState<{ chessHistory: string[]; checkers: ReturnType<typeof newCheckers>; lastMove: BoardMove | null }[]>([]);
@@ -74,13 +76,13 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
         else if (chess.isDraw()) result = 'Draw by the fifty-move rule';
     } else if (!moves.length) {
         result = `${sideName(turn === 'w' ? 'b' : 'w')} wins`;
-    } else if (checkers.quietTurns >= 80) {
-        result = 'Draw after 40 moves per side without a capture or man move';
+    } else {
+        result = checkersDraw(checkers);
     }
 
     const computerTurn = mode === 'computer' && turn !== playerSide && !result;
-    const activeSquare = game === 'checkers' ? checkers.forcedFrom ?? selected : selected;
-    const forcedJump = game === 'checkers' && checkers.forcedFrom !== null;
+    const activeSquare = game !== 'chess' ? checkers.forcedFrom ?? selected : selected;
+    const forcedJump = game !== 'chess' && checkers.forcedFrom !== null;
 
     function undo() {
         const previous = undoHistory.at(-1);
@@ -96,7 +98,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     function reset() {
         setUndoHistory([]);
         setChessHistory([]);
-        setCheckers(newCheckers());
+        setCheckers(newCheckers(variant));
         setSelected(null);
         setPromotion([]);
         setLastMove(null);
@@ -159,7 +161,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     const displayBoard = flipped ? [...board].reverse() : board;
     const status = result || (computerTurn ? 'Computer is thinking…' :
         `${sideName(turn)} to move${inCheck ? ' · Check' : forcedJump ? ' · Continue jumping' :
-            game === 'checkers' && moves.some(move => move.game === 'checkers' && move.capture !== null) ? ' · Capture required' : ''}`);
+            game !== 'chess' && moves.some(move => move.game === 'checkers' && move.capture !== null) ? ' · Capture required' : ''}`);
 
     return (
         <main className="h-dvh overflow-y-auto overscroll-contain bg-slate-950 px-3 py-4 text-slate-100 sm:px-6">
@@ -168,7 +170,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                     <button type="button" onClick={onExit} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-slate-800">
                         <ArrowLeft size={18} /> Arcade
                     </button>
-                    <h1 className="text-xl font-bold">{game === 'chess' ? 'Chess' : 'Checkers'}</h1>
+                    <h1 className="text-center text-base font-bold sm:text-xl">{title}</h1>
                     <div className="flex gap-1">
                         <button type="button" onClick={undo} disabled={!undoHistory.length}
                             className="min-h-11 rounded-lg px-2 hover:bg-slate-800 disabled:opacity-40">
@@ -205,7 +207,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                     <p role="status" className="text-sm font-semibold text-amber-200">{status}</p>
                 </div>
                 <div className="relative mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))] max-sm:max-w-full">
-                    <div aria-label={game === 'chess' ? 'Chess board' : 'Checkers board'} className="grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-lg border-2 border-slate-600">
+                    <div aria-label={`${title} board`} className="grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-lg border-2 border-slate-600">
                         {displayBoard.map((piece, displayIndex) => {
                             const index = flipped ? 63 - displayIndex : displayIndex;
                             const dark = (Math.floor(index / 8) + index % 8) % 2 === 1;
@@ -225,7 +227,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                                             style={{ color: piece.side === 'w' ? '#fff8e5' : '#101827', WebkitTextStroke: piece.side === 'w' ? '1px #263245' : '1px #8796a4' }}>
                                             {chessPieces[piece.type]}
                                         </span>
-                                    ) : <CheckerDisc piece={piece} />)}
+                                    ) : <CheckerDisc piece={piece} captured={checkers.pendingCaptures.includes(index)} />)}
                                     {target && <span aria-hidden className={`pointer-events-none absolute rounded-full ${piece ? 'size-4/5 border-4 border-amber-400' : 'size-1/4 bg-amber-400 ring-1 ring-slate-900/60'}`} />}
                                 </button>
                             );
@@ -249,15 +251,16 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                     )}
                 </div>
                 <p className="text-center text-xs text-slate-400">
-                    {game === 'checkers' ? 'American checkers · Black moves first · Jumps are mandatory' : 'White moves first'}
+                    {game === 'checkers' ? 'American checkers · Black moves first · Jumps are mandatory' : game === 'russian-checkers'
+                        ? 'White moves first · Backward captures · Flying kings' : 'White moves first'}
                 </p>
             </div>
         </main>
     );
 }
 
-function CheckerDisc({ piece }: { piece: Checker }) {
-    return <span aria-hidden className={`grid aspect-square w-[68%] place-items-center rounded-full border-2 text-[clamp(0.6rem,3vw,1rem)] font-bold shadow-md ${piece.side === 'w' ? 'border-stone-400 bg-stone-100 text-slate-900' : 'border-slate-400 bg-slate-900 text-amber-200'}`}>
+function CheckerDisc({ piece, captured }: { piece: Checker; captured: boolean }) {
+    return <span aria-hidden className={`grid aspect-square w-[68%] place-items-center rounded-full border-2 text-[clamp(0.6rem,3vw,1rem)] font-bold shadow-md ${captured ? 'opacity-35' : ''} ${piece.side === 'w' ? 'border-stone-400 bg-stone-100 text-slate-900' : 'border-slate-400 bg-slate-900 text-amber-200'}`}>
         {piece.king ? 'K' : ''}
     </span>;
 }

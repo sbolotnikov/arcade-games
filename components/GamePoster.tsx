@@ -159,6 +159,14 @@ export const POSTER_METADATA: Record<string, PosterMetadata> = {
         accentColor: '#99f6e4',
         badgeText: 'LOCAL OR COMPUTER',
     },
+    'russian-checkers': {
+        title: 'RUSSIAN CHECKERS',
+        subtitle: 'FLYING KINGS',
+        tagline: 'Find the next jump',
+        primaryColor: '#075985',
+        accentColor: '#7dd3fc',
+        badgeText: 'LOCAL OR COMPUTER',
+    },
     checkers: {
         title: 'CHECKERS',
         subtitle: 'AMERICAN CHECKERS',
@@ -460,9 +468,10 @@ case 'dots':
                 );
             case 'chess':
             case 'checkers':
+            case 'russian-checkers':
                 return (
                     <img
-                        src={gameId === 'chess' ? '/posters/chess.webp' : '/posters/checkers.webp'}
+                        src={`/posters/${gameId}.webp`}
                         alt=""
                         className="h-full w-full select-none object-cover"
                     />

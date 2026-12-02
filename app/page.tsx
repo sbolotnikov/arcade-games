@@ -176,6 +176,7 @@ const App: React.FC = () => {
                 return <TileRummyGame onExit={handleBackToGames} />;
             case 'chess':
             case 'checkers':
+            case 'russian-checkers':
                 return <StrategyBoardGame key={selectedGame} game={selectedGame} onExit={handleBackToGames} />;
             case 'dots':
                 return <DotsGame

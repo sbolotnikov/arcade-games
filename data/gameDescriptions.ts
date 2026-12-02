@@ -454,6 +454,19 @@ export const GAME_DESCRIPTIONS: Record<string, GameInfo> = {
         },
         tips: 'Develop your pieces and keep your king safe.',
     },
+    'russian-checkers': {
+        id: 'russian-checkers',
+        title: 'Russian Checkers',
+        genre: 'Board Strategy',
+        shortDescription: 'Play Russian draughts with backward captures, flying kings, and promotion during capture chains.',
+        gameplay: 'White moves first. Captures are mandatory in both diagonal directions. Kings can move and capture along an entire diagonal. If a capture reaches the far rank, continue the chain as a king.',
+        features: ['Local two-player and computer modes', 'Side selection and undo'],
+        controls: {
+            keyboard: 'Click a checker and a highlighted destination, or use Tab and Enter.',
+            touch: 'Tap a checker and a highlighted destination.',
+        },
+        tips: 'Look at each legal landing square before choosing where a flying king stops.',
+    },
     checkers: {
         id: 'checkers',
         title: 'Checkers',
