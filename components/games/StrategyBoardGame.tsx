@@ -44,10 +44,12 @@ function chessMoveScore(move: Move) {
 
 export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => void }) {
     const [mode, setMode] = useState<'local' | 'computer'>('local');
+    const [playerSide, setPlayerSide] = useState<Side>(game === 'chess' ? 'w' : 'b');
     const [chessHistory, setChessHistory] = useState<string[]>([]);
     const [checkers, setCheckers] = useState(newCheckers);
     const [selected, setSelected] = useState<number | null>(null);
     const [promotion, setPromotion] = useState<BoardMove[]>([]);
+    const [undoHistory, setUndoHistory] = useState<{ chessHistory: string[]; checkers: ReturnType<typeof newCheckers>; lastMove: BoardMove | null }[]>([]);
     const [lastMove, setLastMove] = useState<BoardMove | null>(null);
 
     const chess = useMemo(() => {
@@ -62,7 +64,6 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
         : checkersMoves(checkers).map(move => ({ game: 'checkers', ...move })), [game, chess, checkers]);
 
     const turn = game === 'chess' ? chess.turn() : checkers.turn;
-    const firstSide = game === 'chess' ? 'w' : 'b';
     const inCheck = game === 'chess' && chess.isCheck();
     let result: string | null = null;
     if (game === 'chess') {
@@ -77,11 +78,23 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
         result = 'Draw after 40 moves per side without a capture or man move';
     }
 
-    const computerTurn = mode === 'computer' && turn !== firstSide && !result;
+    const computerTurn = mode === 'computer' && turn !== playerSide && !result;
     const activeSquare = game === 'checkers' ? checkers.forcedFrom ?? selected : selected;
     const forcedJump = game === 'checkers' && checkers.forcedFrom !== null;
 
+    function undo() {
+        const previous = undoHistory.at(-1);
+        if (!previous) return;
+        setUndoHistory(history => history.slice(0, -1));
+        setChessHistory(previous.chessHistory);
+        setCheckers(previous.checkers);
+        setLastMove(previous.lastMove);
+        setSelected(null);
+        setPromotion([]);
+    }
+
     function reset() {
+        setUndoHistory([]);
         setChessHistory([]);
         setCheckers(newCheckers());
         setSelected(null);
@@ -121,6 +134,9 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     }, [computerTurn, moves, checkers, turn]);
 
     function play(move: BoardMove) {
+        if (mode === 'local' || !forcedJump) {
+            setUndoHistory(history => [...history, { chessHistory, checkers, lastMove }]);
+        }
         if (move.game === 'chess') setChessHistory(history => [...history, move.move.san]);
         else setCheckers(moveChecker(checkers, move));
         setLastMove(move);
@@ -139,6 +155,8 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     const board = game === 'chess'
         ? chess.board().flat().map(piece => piece ? { side: piece.color, type: piece.type } : null)
         : checkers.board;
+    const flipped = mode === 'computer' && playerSide === 'b';
+    const displayBoard = flipped ? [...board].reverse() : board;
     const status = result || (computerTurn ? 'Computer is thinking…' :
         `${sideName(turn)} to move${inCheck ? ' · Check' : forcedJump ? ' · Continue jumping' :
             game === 'checkers' && moves.some(move => move.game === 'checkers' && move.capture !== null) ? ' · Capture required' : ''}`);
@@ -151,9 +169,15 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                         <ArrowLeft size={18} /> Arcade
                     </button>
                     <h1 className="text-xl font-bold">{game === 'chess' ? 'Chess' : 'Checkers'}</h1>
-                    <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-slate-800">
-                        <RotateCcw size={16} /> Restart
-                    </button>
+                    <div className="flex gap-1">
+                        <button type="button" onClick={undo} disabled={!undoHistory.length}
+                            className="min-h-11 rounded-lg px-2 hover:bg-slate-800 disabled:opacity-40">
+                            Undo
+                        </button>
+                        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-slate-800">
+                            <RotateCcw size={16} /> Restart
+                        </button>
+                    </div>
                 </header>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -166,11 +190,24 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                             <option value="computer">Vs. Computer</option>
                         </select>
                     </label>
+                    {mode === 'computer' && (
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                            Play as
+                            <select value={playerSide} onChange={event => {
+                                setPlayerSide(event.target.value === 'b' ? 'b' : 'w');
+                                reset();
+                            }} className="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-2">
+                                <option value="w">White</option>
+                                <option value="b">Black</option>
+                            </select>
+                        </label>
+                    )}
                     <p role="status" className="text-sm font-semibold text-amber-200">{status}</p>
                 </div>
                 <div className="relative mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))] max-sm:max-w-full">
                     <div aria-label={game === 'chess' ? 'Chess board' : 'Checkers board'} className="grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-lg border-2 border-slate-600">
-                        {board.map((piece, index) => {
+                        {displayBoard.map((piece, displayIndex) => {
+                            const index = flipped ? 63 - displayIndex : displayIndex;
                             const dark = (Math.floor(index / 8) + index % 8) % 2 === 1;
                             const target = moves.some(move => move.from === activeSquare && move.to === index);
                             const marked = lastMove?.from === index || lastMove?.to === index;
@@ -181,8 +218,8 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                                     aria-disabled={Boolean(result || computerTurn || promotion.length)}
                                     onClick={() => selectSquare(index)}
                                     className={`relative grid min-w-0 touch-manipulation select-none place-items-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-500 ${dark ? 'bg-teal-800' : 'bg-stone-200'} ${marked ? 'shadow-[inset_0_0_0_3px_rgba(251,191,36,0.55)]' : ''} ${activeSquare === index ? 'ring-4 ring-inset ring-amber-400' : ''}`}>
-                                    {index % 8 === 0 && <span aria-hidden className={`pointer-events-none absolute left-0.5 top-0 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{8 - Math.floor(index / 8)}</span>}
-                                    {index >= 56 && <span aria-hidden className={`pointer-events-none absolute bottom-0 right-0.5 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{files[index % 8]}</span>}
+                                    {displayIndex % 8 === 0 && <span aria-hidden className={`pointer-events-none absolute left-0.5 top-0 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{8 - Math.floor(index / 8)}</span>}
+                                    {displayIndex >= 56 && <span aria-hidden className={`pointer-events-none absolute bottom-0 right-0.5 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{files[index % 8]}</span>}
                                     {piece && ('type' in piece ? (
                                         <span aria-hidden className="pointer-events-none leading-none text-[clamp(1rem,min(8vw,8dvh),3rem)]"
                                             style={{ color: piece.side === 'w' ? '#fff8e5' : '#101827', WebkitTextStroke: piece.side === 'w' ? '1px #263245' : '1px #8796a4' }}>

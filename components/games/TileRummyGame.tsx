@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 
@@ -88,17 +88,17 @@ function findMeld(rack: Tile[]) {
     return candidates.sort((a, b) => points(b) - points(a))[0];
 }
 
-function computerMove(match: Match) {
+function computerMove(match: Match, minimum: number) {
     let rack = match.racks[match.turn];
     const melds: Tile[][] = [];
     for (let meld = findMeld(rack); meld; meld = findMeld(rack)) {
         melds.push(meld);
         rack = rack.filter(tile => !meld.includes(tile));
     }
-    if (melds.length && (match.opened[match.turn] || points(melds.flat()) >= 30)) {
+    if (melds.length && (match.opened[match.turn] || points(melds.flat()) >= minimum)) {
         return playMelds(match, melds);
     }
-    if (match.opened[match.turn]) {
+    if (match.opened[match.turn] || minimum === 0) {
         for (const [index, meld] of match.table.entries()) {
             const tile = rack.find(item => validMeld([...meld, item]));
             if (tile) return playMelds(match, [], { index, tiles: [tile] });
@@ -109,6 +109,8 @@ function computerMove(match: Match) {
 
 export function TileRummyGame({ onExit }: { onExit: () => void }) {
     const [mode, setMode] = useState<'local' | 'computer'>('local');
+    const [minimum, setMinimum] = useState(30);
+    const [draftTable, setDraftTable] = useState<Tile[][] | null>(null);
     const [match, setMatch] = useState<Match | null>(null);
     const [hidden, setHidden] = useState(false);
     const [selected, setSelected] = useState<number[]>([]);
@@ -120,10 +122,10 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
     useEffect(() => {
         if (!match || !computerTurn || finished) return;
         const timer = window.setTimeout(() => {
-            setMatch(computerMove(match));
+            setMatch(computerMove(match, minimum));
         }, 500);
         return () => window.clearTimeout(timer);
-    }, [match, computerTurn, finished]);
+    }, [match, computerTurn, finished, minimum]);
 
     function start() {
         setMatch(newMatch());
@@ -134,6 +136,7 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
     function clearDraft() {
         setSelected([]);
         setStaged([]);
+        setDraftTable(null);
         setMessage('');
     }
 
@@ -144,8 +147,46 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
     }
 
     const rack = match?.racks[match.turn] ?? [];
-    const chosen = rack.filter(tile => selected.includes(tile.id));
-    const drafted = new Set(staged.flat().map(tile => tile.id));
+    const table = draftTable ?? match?.table ?? [];
+    const rackIds = new Set(rack.map(tile => tile.id));
+    const used = new Set([...table, ...staged].flat().map(tile => tile.id));
+    const canUseTable = Boolean(match?.opened[match.turn] || minimum === 0);
+    const chosen = [...rack.filter(tile => !used.has(tile.id)), ...table.flat()]
+        .filter(tile => selected.includes(tile.id));
+
+    function toggle(tile: Tile) {
+        setSelected(previous => previous.includes(tile.id)
+            ? previous.filter(id => id !== tile.id) : [...previous, tile.id]);
+        setMessage('');
+    }
+
+    function takeFromTable() {
+        return table.map(meld => meld.filter(tile => !selected.includes(tile.id)));
+    }
+
+    function commit() {
+        if (!match) return;
+        const finalTable = [...table.filter(meld => meld.length), ...staged];
+        if (!finalTable.every(validMeld)) {
+            setMessage('Repair incomplete groups, move all their tiles into valid melds, or reset the draft.');
+            return;
+        }
+        const played = finalTable.flat().filter(tile => rackIds.has(tile.id));
+        if (!played.length) {
+            setMessage('Play at least one tile from your rack.');
+            return;
+        }
+        if (!match.opened[match.turn] && points(played) < minimum) {
+            setMessage(`Your opening melds need at least ${minimum} points.`);
+            return;
+        }
+        const racks: Match['racks'] = [...match.racks];
+        const playedIds = new Set(played.map(tile => tile.id));
+        racks[match.turn] = rack.filter(tile => !playedIds.has(tile.id));
+        const opened: Match['opened'] = [...match.opened];
+        opened[match.turn] = true;
+        endTurn({ ...match, table: finalTable, racks, opened, turn: other(match.turn), passes: 0 });
+    }
     const canAct = Boolean(match && !hidden && !computerTurn && !finished);
     const player = (seat: Seat) => mode === 'computer' ? (seat === 0 ? 'You' : 'Computer') : `Player ${seat + 1}`;
     const winner = match && (points(match.racks[0]) === points(match.racks[1])
@@ -167,7 +208,19 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
                         </select>
                     </label>
                 </header>
-                <p className="text-sm text-slate-300">Play same-color runs of consecutive numbers or sets of the same number in different colors. Each meld needs at least three tiles. Your first play must total at least 30 points.</p>
+                <label className="flex items-center gap-2 text-sm">
+                    Opening minimum
+                    <select value={minimum} onChange={event => {
+                        setMinimum(Number(event.target.value));
+                        clearDraft();
+                    }} className="min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-2">
+                        <option value={30}>30 points</option>
+                        <option value={20}>20 points</option>
+                        <option value={10}>10 points</option>
+                        <option value={0}>None</option>
+                    </select>
+                </label>
+                <p className="text-sm text-slate-300">Build runs of consecutive numbers in one color or sets of the same number in different colors. Every group must have at least three tiles when you end your turn.</p>
                 {!match ? (
                     <button type="button" onClick={start} className="min-h-12 rounded-xl bg-teal-300 font-bold text-slate-950">Start Game</button>
                 ) : (
@@ -179,18 +232,36 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
                         </div>
                         <section className="rounded-xl border border-teal-800 bg-teal-950/70 p-3">
                             <h2 className="mb-2 font-semibold">Table</h2>
-                            {!match.table.length && <p className="text-sm text-teal-100/70">Played melds appear here.</p>}
+                            {!table.some(meld => meld.length) && <p className="text-sm text-teal-100/70">Played melds appear here.</p>}
                             <div className="flex flex-wrap gap-3">
-                                {match.table.map((meld, index) => (
-                                    <div key={index} className="grid gap-1 rounded-lg bg-slate-950/60 p-2">
-                                        <div className="flex flex-wrap gap-1">{meld.map(tile => <TileFace key={tile.id} tile={tile} />)}</div>
-                                        {canAct && match.opened[match.turn] && !staged.length && chosen.length > 0 && validMeld([...meld, ...chosen]) && (
-                                            <button type="button" className="min-h-11 rounded bg-teal-800 px-2" onClick={() =>
-                                                endTurn(playMelds(match, [], { index, tiles: chosen }))
-                                            }>Add and end turn</button>
-                                        )}
-                                    </div>
-                                ))}
+                                {table.map((meld, index) => {
+                                    if (!meld.length) return null;
+                                    const remaining = takeFromTable()[index];
+                                    const canExtend = canAct && canUseTable && chosen.length > 0
+                                        && chosen.some(tile => !meld.includes(tile)) && validMeld([...remaining, ...chosen]);
+                                    return (
+                                        <div key={index} className="grid gap-1 rounded-lg bg-slate-950/60 p-2">
+                                            <div className="flex flex-wrap gap-1">
+                                                {meld.map(tile => canAct && canUseTable ? (
+                                                    <button key={tile.id} type="button"
+                                                        aria-label={`Table ${colors[tile.color]} ${tile.number}`}
+                                                        aria-pressed={selected.includes(tile.id)}
+                                                        className="touch-manipulation rounded aria-pressed:ring-2 aria-pressed:ring-cyan-300"
+                                                        onClick={() => toggle(tile)}>
+                                                        <TileFace tile={tile} />
+                                                    </button>
+                                                ) : <TileFace key={tile.id} tile={tile} />)}
+                                            </div>
+                                            {!validMeld(meld) && <span className="text-xs text-amber-200">Incomplete group</span>}
+                                            {canExtend && <button type="button" className="min-h-11 rounded bg-teal-800 px-2" onClick={() => {
+                                                const next = takeFromTable();
+                                                next[index] = [...remaining, ...chosen].sort(inOrder);
+                                                setDraftTable(next);
+                                                setSelected([]);
+                                            }}>Add to group</button>}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </section>
                         {hidden && !finished && <button type="button" onClick={() => setHidden(false)} className="min-h-12 rounded-xl bg-teal-300 font-bold text-slate-950">Reveal {player(match.turn)}’s rack</button>}
@@ -198,11 +269,10 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
                             <section className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3">
                                 <h2 className="font-semibold">Your rack</h2>
                                 <div className="flex flex-wrap gap-1.5">
-                                    {rack.filter(tile => !drafted.has(tile.id)).map(tile => (
+                                    {rack.filter(tile => !used.has(tile.id)).map(tile => (
                                         <button type="button" key={tile.id} aria-label={`${colors[tile.color]} ${tile.number}`} aria-pressed={selected.includes(tile.id)}
                                             className="rounded touch-manipulation aria-pressed:ring-2 aria-pressed:ring-cyan-300"
-                                            onClick={() => setSelected(previous => previous.includes(tile.id)
-                                                ? previous.filter(id => id !== tile.id) : [...previous, tile.id])}>
+                                            onClick={() => toggle(tile)}>
                                             <TileFace tile={tile} />
                                         </button>
                                     ))}
@@ -215,18 +285,13 @@ export function TileRummyGame({ onExit }: { onExit: () => void }) {
                                             setMessage('Choose a valid run or set of at least three tiles.');
                                             return;
                                         }
-                                        setStaged([...staged, chosen]);
+                                        setDraftTable(takeFromTable());
+                                        setStaged([...staged, [...chosen].sort(inOrder)]);
                                         setSelected([]);
                                         setMessage('');
                                     }}>Stage meld</button>
-                                    <button type="button" disabled={!staged.length} onClick={() => {
-                                        if (!match.opened[match.turn] && points(staged.flat()) < 30) {
-                                            setMessage('Stage at least 30 points for your first play.');
-                                            return;
-                                        }
-                                        endTurn(playMelds(match, staged));
-                                    }}>Play staged melds</button>
-                                    <button type="button" disabled={!staged.length && !chosen.length} onClick={clearDraft}>Clear selection</button>
+                                    <button type="button" disabled={!draftTable && !staged.length} onClick={commit}>Finish turn</button>
+                                    <button type="button" disabled={!draftTable && !staged.length && !chosen.length} onClick={clearDraft}>Reset draft</button>
                                     <button type="button" onClick={() => endTurn(draw(match))}>{match.pile.length ? 'Draw and end turn' : 'Pass turn'}</button>
                                 </div>
                             </section>

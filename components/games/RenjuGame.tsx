@@ -204,7 +204,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
             </div>
 
             {/* Scoreboard & Mode Controls Header */}
-            <div className="w-full max-w-4xl bg-slate-900/90 border border-slate-800 rounded-xl p-2 sm:p-3 mb-1.5 sm:mb-2.5 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <div className="w-full max-w-4xl bg-slate-900/90 border border-slate-800 rounded-xl p-2 sm:p-3 mb-1.5 sm:mb-2.5 shadow-lg flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
                 {/* Players & Turn Status */}
                 <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-3">
                     {/* Black Stone Player */}
@@ -291,10 +291,10 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                     </div>
                 </div>
 
-                {/* Right Options: Rule Mode & Difficulty Selectors */}
-                <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
+                {/* Match settings */}
+                <div className="grid grid-cols-2 items-center gap-1.5 sm:flex sm:flex-wrap sm:gap-2 lg:justify-end">
                     {/* Rules Mode Selector */}
-                    <div className="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px] sm:text-xs">
+                    <div className="order-3 flex min-h-10 items-center justify-center bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px] sm:order-none sm:min-h-0 sm:text-xs">
                         <button
                             onClick={() => setRuleMode('freestyle')}
                             disabled={moveHistory.length > 0}
@@ -328,7 +328,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                             setIsTwoPlayer(event.target.value === 'local');
                             restartGame();
                         }}
-                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                        className="min-h-10 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 sm:min-h-0"
                     >
                         <option value="computer">Vs. Computer</option>
                         <option value="local">Two Players (Local)</option>
@@ -338,7 +338,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                     {!isTwoPlayer && <select
                         value={aiDifficulty}
                         onChange={(e) => setAiDifficulty(e.target.value as RenjuAiDifficulty)}
-                        className="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] sm:text-xs font-semibold rounded-lg px-1.5 sm:px-2 py-1 focus:outline-none focus:border-amber-500 cursor-pointer"
+                        className="order-4 min-h-10 min-w-0 bg-slate-950 border border-slate-800 text-slate-300 text-[11px] sm:order-none sm:min-h-0 sm:text-xs font-semibold rounded-lg px-1.5 sm:px-2 py-1 focus:outline-none focus:border-amber-500 cursor-pointer"
                         title="AI Difficulty Level"
                     >
                         <option value="adaptive">Adaptive AI</option>
@@ -346,15 +346,19 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                         <option value="casual">Casual</option>
                     </select>}
 
-                    {/* Swap Color Button (Only before match begins) */}
-                    {!isTwoPlayer && moveHistory.length === 0 && (
-                        <button
-                            onClick={() => setPlayerColor(playerColor === 'B' ? 'W' : 'B')}
-                            className="px-1.5 sm:px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer"
-                            title="Switch Stone Color"
+                    {!isTwoPlayer && (
+                        <select
+                            aria-label="Play as"
+                            value={playerColor}
+                            onChange={event => {
+                                setPlayerColor(event.target.value === 'W' ? 'W' : 'B');
+                                restartGame();
+                            }}
+                            className="min-h-10 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 sm:min-h-0"
                         >
-                            {playerColor === 'B' ? 'Play White' : 'Play Black'}
-                        </button>
+                            <option value="B">Play as Black</option>
+                            <option value="W">Play as White</option>
+                        </select>
                     )}
                 </div>
             </div>
@@ -595,7 +599,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                                                 <div 
                                                     className="w-[82%] h-[82%] opacity-40 pointer-events-none transition-opacity"
                                                     dangerouslySetInnerHTML={{
-                                                        __html: playerColor === 'B' 
+                                                        __html: turn === 'B'
                                                             ? SVG_POOL.renju.blackStone 
                                                             : SVG_POOL.renju.whiteStone
                                                     }}
