@@ -151,6 +151,14 @@ export const POSTER_METADATA: Record<string, PosterMetadata> = {
         accentColor: '#99f6e4',
         badgeText: 'LOCAL OR COMPUTER',
     },
+    backgammon: {
+        title: 'BACKGAMMON',
+        subtitle: 'DICE & STRATEGY',
+        tagline: 'Race to bear off',
+        primaryColor: '#874d3d',
+        accentColor: '#ffe1a9',
+        badgeText: 'LOCAL OR COMPUTER',
+    },
     chess: {
         title: 'CHESS',
         subtitle: 'BOARD STRATEGY',
@@ -466,6 +474,8 @@ case 'dots':
                         ))}
                     </div>
                 );
+            case 'backgammon':
+                return <img src="/posters/backgammon.svg" alt="" className="h-full w-full select-none object-cover" />;
             case 'chess':
             case 'checkers':
             case 'russian-checkers':
@@ -503,7 +513,8 @@ case 'dots':
         '1942',
         'game1942',
         'pacman',
-        'dots'
+        'dots',
+        'backgammon'
     ].includes(gameId);
 
     return (

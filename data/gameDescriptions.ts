@@ -441,6 +441,16 @@ export const GAME_DESCRIPTIONS: Record<string, GameInfo> = {
         },
         tips: 'Stage multiple melds to reach your opening minimum.',
     },
+    backgammon: {
+        id: 'backgammon',
+        title: 'Backgammon',
+        genre: 'Board Strategy',
+        shortDescription: 'Race to bear off all 15 checkers against a friend or the computer.',
+        gameplay: 'Roll the dice, build blocking points, and hit exposed checkers. Re-enter from the bar before moving other checkers. Once all your checkers reach your home board, start bearing them off.',
+        features: ['Local two-player and solo play', 'Computer evaluates complete turns and possible replies', 'Legal move highlights and live pip counts'],
+        controls: { keyboard: 'Use Tab to focus a checker or control. Press Enter or Space to select it.', touch: 'Tap a movable checker, then a highlighted point or Bear off.' },
+        tips: 'Build adjacent points to block your opponent. Protect exposed checkers while you still have contact.',
+    },
     chess: {
         id: 'chess',
         title: 'Chess',

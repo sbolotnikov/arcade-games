@@ -19,6 +19,7 @@ import { RenjuGame } from '@/components/games/RenjuGame';
 import Game1942 from '@/components/games/Game1942';
 import { BejeweledGame } from '@/components/games/BejeweledGame';
 import { TileRummyGame } from '@/components/games/TileRummyGame';
+import { BackgammonGame } from '@/components/games/BackgammonGame';
 import { StrategyBoardGame } from '@/components/games/StrategyBoardGame';
 import { DotsGame } from '@/components/games/DotsGame';
 
@@ -174,6 +175,8 @@ const App: React.FC = () => {
                         />;
             case 'tile-rummy':
                 return <TileRummyGame onExit={handleBackToGames} />;
+            case 'backgammon':
+                return <BackgammonGame onExit={handleBackToGames} />;
             case 'chess':
             case 'checkers':
             case 'russian-checkers':

@@ -1,0 +1,277 @@
+.page {
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 12px 28px;
+    color: #f9ead3;
+    background: radial-gradient(ellipse at 50% 12%, #312723, transparent 65%), #151319;
+    font-family: system-ui, sans-serif;
+}
+.shell {
+    width: min(100%, 720px);
+    margin-inline: auto;
+    display: grid;
+    gap: 12px;
+}
+.header, .toolbar, .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.header h1 {
+    font: 500 clamp(1.55rem, 5vw, 2.6rem)/1.1 Georgia, serif;
+    color: #fff1d8;
+    text-align: center;
+}
+.control, .action, .toolbar select {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid #6e5144;
+    padding-inline: 12px;
+    background: #2b2325;
+    color: inherit;
+}
+.control {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.control:hover, .toolbar select:hover {
+    background: #42312e;
+}
+.toolbar {
+    flex-wrap: wrap;
+}
+.toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #e5c7a3;
+}
+.toolbar p {
+    font-weight: 650;
+    color: #ffdc99;
+}
+.scores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.score {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: #2b2325;
+    border: 1px solid #604940;
+}
+.score[data-active="true"] {
+    border-color: #d4a46b;
+    background: #40302b;
+}
+.score .checker {
+    width: 34px;
+    flex: none;
+}
+.score h2 {
+    font-size: .9rem;
+    font-weight: 700;
+}
+.score span {
+    color: #ddc2a7;
+    font-size: .75rem;
+}
+.frame {
+    container-type: inline-size;
+    padding: clamp(6px, 1.6vw, 14px);
+    border: 1px solid #b67d55;
+    border-radius: 14px;
+    background: repeating-linear-gradient(3deg, #ffffff08 0 1px, transparent 1px 5px),
+        linear-gradient(125deg, #8b523c, #512c26 33%, #7f4937 73%, #462521);
+    box-shadow: 0 14px 32px #0007, inset 0 0 0 3px #28151970;
+}
+.board {
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) 5.66% repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    aspect-ratio: 636 / 420;
+    background-size: 100% 100%;
+    border-radius: 5px;
+    outline: 1px solid #41281f;
+    box-shadow: inset 0 0 16px #5134279c;
+}
+.point {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    touch-action: manipulation;
+    user-select: none;
+}
+.point[data-bottom="true"] {
+    flex-direction: column-reverse;
+}
+.point[data-source="true"], .point[data-target="true"] {
+    cursor: pointer;
+}
+.point[data-source="true"]:hover, .point[data-selected="true"] {
+    background: #ffed9c47;
+    box-shadow: inset 0 0 0 2px #814818;
+}
+.point[data-last="true"] .number {
+    background: #25564d;
+    color: #fff5da;
+}
+.point:focus-visible, .action:focus-visible, .control:focus-visible,
+.toolbar select:focus-visible, .rules summary:focus-visible {
+    outline: 2px solid #ffdf91;
+    outline-offset: -2px;
+    z-index: 1;
+}
+.number {
+    font-size: clamp(8px, 2.1cqw, 12px);
+    line-height: 1.45;
+    font-weight: 750;
+    color: #2e1a13;
+    background: #f8dfb8;
+    padding: 0 .25em;
+    border-radius: 0 0 4px 4px;
+}
+.point[data-bottom="true"] .number {
+    border-radius: 4px 4px 0 0;
+}
+.stack {
+    position: relative;
+    width: 88%;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    pointer-events: none;
+}
+.point[data-bottom="true"] .stack {
+    flex-direction: column-reverse;
+}
+.checker {
+    width: 100%;
+    aspect-ratio: 1;
+    filter: drop-shadow(0 2px 2px #27151080);
+    user-select: none;
+}
+.stack .checker {
+    width: min(100%, 6.1cqw);
+}
+.stack .checker + .checker {
+    margin-block-start: -1.3cqw;
+}
+.point[data-bottom="true"] .checker + .checker {
+    margin-block: 0 -1.3cqw;
+}
+.count, .bar strong {
+    position: absolute;
+    inset-block-end: 0;
+    border-radius: 999px;
+    background: #271c20;
+    color: #fff1d8;
+    padding-inline: .35em;
+    font-size: clamp(8px, 2cqw, 12px);
+    font-weight: 750;
+}
+.point[data-bottom="true"] .count {
+    inset-block: 0 auto;
+}
+.target {
+    position: absolute;
+    bottom: 9%;
+    width: min(46%, 20px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ffe091;
+    box-shadow: 0 0 0 2px #523820;
+    pointer-events: none;
+}
+.point[data-bottom="true"] .target {
+    top: 9%;
+    bottom: auto;
+}
+.bar {
+    grid-column: 7;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #ffe0ab;
+    gap: 3px;
+    font-size: clamp(6px, 1.5cqw, 10px);
+    font-weight: 750;
+}
+.bar[data-active="true"] {
+    background: #ffdd8b30;
+    box-shadow: inset 0 0 0 1px #ffdd8b;
+}
+.bar strong {
+    position: static;
+}
+.actions {
+    min-height: 48px;
+    padding: 5px 7px 5px 12px;
+    border-radius: 10px;
+    border: 1px solid #604940;
+    background: #2b2325;
+}
+.dice, .buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.dice img {
+    width: clamp(23px, 6vw, 33px);
+    aspect-ratio: 1;
+}
+.dice img[data-used="true"] {
+    opacity: .42;
+}
+.dice span, .dice small {
+    color: #ddc2a7;
+}
+.action {
+    background: #f2cc8b;
+    border-color: #ffdf9b;
+    color: #321d18;
+    font-weight: 750;
+}
+.action:hover:not(:disabled) {
+    background: #ffe3b0;
+}
+.action:disabled {
+    background: #4b3b39;
+    color: #dac2a5;
+    border-color: #6e5144;
+}
+.rules {
+    color: #dbc1aa;
+    font-size: .85rem;
+}
+.rules summary {
+    cursor: pointer;
+    padding: 7px 0;
+    width: fit-content;
+    font-weight: 650;
+}
+.rules p {
+    margin: 0 0 8px;
+    max-width: 68ch;
+}
+@media (max-width: 439px) {
+    .header, .toolbar, .actions { gap: 6px; }
+    .control { padding-inline: 6px; font-size: .75rem; }
+    .control svg { width: 12px; }
+    .toolbar p { font-size: .8rem; }
+    .actions { padding-inline: 6px; }
+}

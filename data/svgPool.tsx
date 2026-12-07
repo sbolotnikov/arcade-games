@@ -1,4 +1,5 @@
 import React from 'react';
+import { backgammonSvg } from './backgammonSvg';
 
 /**
  * ==============================================================================
@@ -2586,6 +2587,7 @@ export const RENJU_MASTER_EMBLEM_SVG = `
 // ==============================================================================
 
 export const SVG_POOL = {
+    backgammon: backgammonSvg,
   snake: {
     head: SNAKE_HEAD_SVG,
     headEating: SNAKE_HEAD_EATING_SVG,

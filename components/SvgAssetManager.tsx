@@ -18,7 +18,7 @@ interface SvgAssetManagerProps {
 }
 
 export const SvgAssetManager: React.FC<SvgAssetManagerProps> = ({ isOpen, onClose }) => {
-    const [selectedGame, setSelectedGame] = useState<'all' | 'bejeweled' | 'snake' | 'mario' | 'doodle' | 'xonix' | 'polePosition' | 'spaceInvaders' | 'tapper' | 'digger' | 'othello'>('all');
+    const [selectedGame, setSelectedGame] = useState<'all' | 'bejeweled' | 'snake' | 'mario' | 'doodle' | 'xonix' | 'polePosition' | 'spaceInvaders' | 'tapper' | 'digger' | 'othello' | 'backgammon'>('all');
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
     if (!isOpen) return null;
@@ -30,6 +30,15 @@ export const SvgAssetManager: React.FC<SvgAssetManagerProps> = ({ isOpen, onClos
     };
 
     const assets = [
+        ...Object.entries(SVG_POOL.backgammon).map(([name, svg]) => ({
+            game: 'backgammon',
+            title: name === 'board' ? 'Backgammon board'
+                : name.startsWith('die') ? 'Die face ' + name.slice(3) : name === 'ivory' ? 'Ivory checker' : 'Garnet checker',
+            key: 'backgammon.' + name,
+            desc: 'Backgammon game artwork.',
+            svg,
+            preview: <div className="w-24 [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />,
+        })),
         {
             game: 'snake',
             title: 'Snake Head (Realistic Viper)',
@@ -668,7 +677,7 @@ export const SvgAssetManager: React.FC<SvgAssetManagerProps> = ({ isOpen, onClos
                     <span className="text-slate-400 mr-2 flex items-center gap-1">
                         <Layers className="w-3.5 h-3.5" /> Filter Game:
                     </span>
-                    {(['all', 'bejeweled', 'digger', 'othello', 'snake', 'mario', 'doodle', 'xonix', 'polePosition', 'spaceInvaders', 'tapper'] as const).map(tab => (
+                    {(['all', 'bejeweled', 'digger', 'othello', 'backgammon', 'snake', 'mario', 'doodle', 'xonix', 'polePosition', 'spaceInvaders', 'tapper'] as const).map(tab => (
                         <button
                             key={tab}
                             onClick={() => setSelectedGame(tab)}

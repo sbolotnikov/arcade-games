@@ -339,6 +339,12 @@ const BOARD_GAME_ICONS: Record<string, React.FC> = {
             <path d="m6 11 1-1v6m9-7h2l-2 3h2v2h-2" />
         </svg>
     ),
+    backgammon: () => (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-amber-200" fill="currentColor">
+            <rect x="2" y="2" width="20" height="20" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M5 5h4L7 12zm6 0h4l-2 7zm6 0h2l-1 7zM5 19h4l-2-7zm6 0h4l-2-7zm6 0h2l-1-7z" />
+        </svg>
+    ),
     chess: () => (
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 text-amber-200" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 20h14v-3H5zm2-3c0-3 3-4 5-6l-3 1-2 2-3-2 2-5 4-3V2l3 2c5 1 6 6 5 13" />
@@ -389,6 +395,7 @@ interface GameMeta {
 
 const ALL_GAMES: GameMeta[] = [
     { id: 'tile-rummy', category: 'puzzle', badgeEmoji: '??' },
+    { id: 'backgammon', category: 'puzzle', badgeEmoji: '🎲' },
     { id: 'chess', category: 'puzzle', badgeEmoji: '?' },
     { id: 'checkers', category: 'puzzle', badgeEmoji: '?' },
     { id: 'russian-checkers', category: 'puzzle', badgeEmoji: '' },
