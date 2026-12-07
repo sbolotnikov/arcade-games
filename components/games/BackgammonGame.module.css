@@ -275,3 +275,60 @@
     .toolbar p { font-size: .8rem; }
     .actions { padding-inline: 6px; }
 }
+
+.utilities {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.utilities .control {
+    flex-shrink: 0;
+}
+.utilities .rules {
+    padding-top: 4px;
+}
+.control:focus-visible {
+    outline: 2px solid #ffdf91;
+    outline-offset: 2px;
+}
+@media (min-width: 950px) and (min-height: 560px) {
+    .page {
+        padding: 22px 24px;
+        background: radial-gradient(ellipse at 39% 28%, #49342f, transparent 67%), #151319;
+    }
+    .shell {
+        width: min(100%, 1220px, calc((100dvh - 132px) * 1.51 + 290px));
+        gap: 14px 22px;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        grid-template-areas:
+            "header header"
+            "board toolbar"
+            "board scores"
+            "board actions"
+            "board utilities";
+        grid-template-rows: auto auto auto auto 1fr;
+        align-items: start;
+    }
+    .header {
+        grid-area: header;
+        padding-bottom: 6px;
+    }
+    .frame { grid-area: board; }
+    .toolbar {
+        grid-area: toolbar;
+        justify-content: flex-start;
+    }
+    .scores {
+        grid-area: scores;
+        grid-template-columns: 1fr;
+    }
+    .score {
+        padding: 12px;
+    }
+    .actions { grid-area: actions; }
+    .utilities {
+        grid-area: utilities;
+        flex-direction: column;
+        gap: 6px;
+    }
+}

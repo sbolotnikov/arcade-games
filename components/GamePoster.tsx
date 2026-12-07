@@ -464,16 +464,7 @@ case 'dots':
                     />
                 );
             case 'tile-rummy':
-                return (
-                    <div aria-hidden className="flex h-full items-center justify-center gap-2 bg-teal-950 pb-5">
-                        {[8, 9, 10].map((number, index) => (
-                            <span key={number} style={{ transform: `rotate(${(index - 1) * 10}deg)` }}
-                                className="grid h-16 w-12 place-items-center rounded-lg border-b-4 border-amber-500 bg-stone-100 text-2xl font-black text-rose-800 shadow-xl">
-                                {number}
-                            </span>
-                        ))}
-                    </div>
-                );
+                return <img src="/posters/tile-rummy.jpg" alt="" className="h-full w-full select-none object-cover" />;
             case 'backgammon':
                 return <img src="/posters/backgammon.svg" alt="" className="h-full w-full select-none object-cover" />;
             case 'chess':
@@ -514,7 +505,8 @@ case 'dots':
         'game1942',
         'pacman',
         'dots',
-        'backgammon'
+        'backgammon',
+        'tile-rummy'
     ].includes(gameId);
 
     return (

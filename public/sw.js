@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'arcade-v3';
+const CACHE_VERSION = 'arcade-v4';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 
 const CORE_ASSETS = [
@@ -62,11 +62,11 @@ self.addEventListener('fetch', (event) => {
         .then(async (response) => {
           if (response.ok) {
             const cache = await caches.open(APP_CACHE);
-            await cache.put('/', response.clone());
+            await cache.put(request, response.clone());
           }
           return response;
         })
-        .catch(() => caches.match('/')),
+        .catch(async () => (await caches.match(request)) ?? Response.error()),
     );
     return;
   }

@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import './global.css';
 import localFont from 'next/font/local'; 
 import PwaRegistration from '@/components/PwaRegistration';
+import { arcadeBrand } from '@/data/arcadeBrand';
 
 const arcadeClassic = localFont({
   src: [
@@ -16,10 +17,16 @@ const arcadeClassic = localFont({
   variable: '--font-ArcadeClassic',
 });
  
+const metadataBase = new URL(process.env.NEXTAUTH_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
+  'https://arcade-games-rho.vercel.app');
+const arcadeImage = { url: arcadeBrand.preview, alt: arcadeBrand.title };
+
 export const metadata: Metadata = {
+   metadataBase,
    manifest: '/site.webmanifest',
-   applicationName: 'Oldfashioned Arcade Games',
-   title: 'Oldfashioned Arcade Games',
+   applicationName: arcadeBrand.title,
+   title: arcadeBrand.title,
    appleWebApp: {
      capable: true,
      statusBarStyle: 'black-translucent',
@@ -28,25 +35,24 @@ export const metadata: Metadata = {
    icons: {
      icon: [
        { url: '/favicon-32x32.png?v=3', sizes: '32x32', type: 'image/png' },
-       { url: '/icon-192x192.png?v=3', sizes: '192x192', type: 'image/png' },
+       { url: arcadeBrand.icon, sizes: '192x192', type: 'image/png' },
      ],
      apple: [{ url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' }],
    },
-   description:
-    'A collection of classic arcade games built with React. Choose your controls and aim for the high score in games like Tetris and Snake!',
-     openGraph: {
-    title: {
-      template: '%s',
-      default: 'Oldfashioned Arcade Games',
-    },
-    description:
-      'A collection of classic arcade games built with React. Choose your controls and aim for the high score in games like Tetris and Snake!',
-    url: process.env.NEXTAUTH_URL + '',
-    type: 'website',
-    images: [
-      { url:  'https://arcade-games-rho.vercel.app/logo.jpg', width: 1200, height: 640 },
-    ],
-  },
+   description: arcadeBrand.description,
+   openGraph: {
+     title: arcadeBrand.title,
+     description: arcadeBrand.description,
+     url: '/',
+     type: 'website',
+     images: [arcadeImage],
+   },
+   twitter: {
+     card: 'summary_large_image',
+     title: arcadeBrand.title,
+     description: arcadeBrand.description,
+     images: [arcadeImage],
+   },
 };
 
 export const viewport: Viewport = {

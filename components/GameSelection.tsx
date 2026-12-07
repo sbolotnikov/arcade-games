@@ -20,9 +20,12 @@ import {
     Keyboard,
     Lightbulb,
     Palette,
-    Brain
+    Brain,
+    Share2
 } from 'lucide-react';
 import { GAME_DESCRIPTIONS, GameInfo } from '../data/gameDescriptions';
+import { ALL_GAMES, gamePath } from '../data/gameCatalog';
+import ShareLinkDialog from './ShareLinkDialog';
 import { SvgAssetManager } from './SvgAssetManager';
 import { GamePoster, POSTER_METADATA } from './GamePoster';
 import { SVG_POOL } from '../data/svgPool';
@@ -387,45 +390,16 @@ const GAME_ICONS: Record<string, React.FC> = {
     renju: RenjuIcon
 };
 
-interface GameMeta {
-    id: string;
-    category: 'action' | 'puzzle' | 'arcade';
-    badgeEmoji: string;
-}
-
-const ALL_GAMES: GameMeta[] = [
-    { id: 'tile-rummy', category: 'puzzle', badgeEmoji: '??' },
-    { id: 'backgammon', category: 'puzzle', badgeEmoji: '🎲' },
-    { id: 'chess', category: 'puzzle', badgeEmoji: '?' },
-    { id: 'checkers', category: 'puzzle', badgeEmoji: '?' },
-    { id: 'russian-checkers', category: 'puzzle', badgeEmoji: '' },
-    { id: 'dots', category: 'puzzle', badgeEmoji: '🔵' },
-    { id: 'bejeweled', category: 'puzzle', badgeEmoji: '💎' },
-    { id: '1942', category: 'action', badgeEmoji: '✈️' },
-    { id: 'supermario', category: 'action', badgeEmoji: '🍄' },
-    { id: 'renju', category: 'puzzle', badgeEmoji: '⭐' },
-    { id: 'othello', category: 'puzzle', badgeEmoji: '⚪' },
-    { id: 'tetris', category: 'puzzle', badgeEmoji: '🟦' },
-    { id: 'columns', category: 'puzzle', badgeEmoji: '🔷' },
-    { id: 'snake', category: 'arcade', badgeEmoji: '🐍' },
-    { id: 'doodlejump', category: 'action', badgeEmoji: '🟢' },
-    { id: 'digger', category: 'action', badgeEmoji: '⛏️' },
-    { id: 'xonix', category: 'puzzle', badgeEmoji: '📐' },
-    { id: 'spaceinvaders', category: 'action', badgeEmoji: '👾' },
-    { id: 'poleposition', category: 'action', badgeEmoji: '🏎️' },
-    { id: 'arkanoid', category: 'arcade', badgeEmoji: '🧱' },
-    { id: 'tapper', category: 'arcade', badgeEmoji: '🍺' }
-];
-
 interface GameCardProps {
     id: string;
     index: number;
     onClick: () => void;
     onViewGuide: (id: string) => void;
     onViewPoster: (id: string) => void;
+    onShare: (id: string) => void;
 }
 
-const GameCard: React.FC<GameCardProps> = ({ id, index, onClick, onViewGuide, onViewPoster }) => {
+const GameCard: React.FC<GameCardProps> = ({ id, index, onClick, onViewGuide, onViewPoster, onShare }) => {
     const info = GAME_DESCRIPTIONS[id];
     const IconComponent = GAME_ICONS[id];
     if (!info) return null;
@@ -481,11 +455,23 @@ const GameCard: React.FC<GameCardProps> = ({ id, index, onClick, onViewGuide, on
             </div>
 
             {/* Controls & Action Buttons */}
-            <div className="pt-2.5 border-t border-slate-700/60 flex items-center justify-between gap-2 flex-shrink-0">
-                <div className="text-[11px] text-slate-400 truncate max-w-[50%]">
+            <div className="pt-2.5 border-t border-slate-700/60 flex items-center justify-between gap-2 flex-shrink-0 flex-wrap">
+                <div className="text-[11px] text-slate-400 truncate max-w-full">
                     <span className="text-slate-300 font-medium">Controls:</span> {info.controls.keyboard.split('.')[0]}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={event => {
+                            event.stopPropagation();
+                            onShare(id);
+                        }}
+                        className="p-2 text-slate-300 hover:text-cyan-200 hover:bg-slate-700/60 rounded-lg transition-colors"
+                        title="Share game"
+                        aria-label={`Share ${info.title}`}
+                    >
+                        <Share2 className="w-4 h-4" />
+                    </button>
                     <button
                         type="button"
                         onClick={(e) => {
@@ -533,6 +519,8 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
     const [selectedCategory, setSelectedCategory] = useState<'all' | 'action' | 'puzzle' | 'arcade'>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [showSvgPool, setShowSvgPool] = useState(false);
+    const [shareId, setShareId] = useState<string | null>(null);
+    const sharedGame = ALL_GAMES.find(game => game.id === shareId);
 
     const activeGuide = selectedGuideId ? GAME_DESCRIPTIONS[selectedGuideId] : null;
     const activePosterMeta = selectedPosterId ? POSTER_METADATA[selectedPosterId] : null;
@@ -579,7 +567,13 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
 
     return (
         <div className="w-full h-full min-h-0 bg-slate-900 flex flex-col items-center overflow-y-auto overflow-x-hidden custom-scrollbar touch-scroll text-center font-sans">
-            
+            {sharedGame && (
+                <ShareLinkDialog path={gamePath(sharedGame.id)} image={sharedGame.poster}
+                    title={GAME_DESCRIPTIONS[sharedGame.id].title}
+                    description={GAME_DESCRIPTIONS[sharedGame.id].shortDescription}
+                    onClose={() => setShareId(null)} />
+            )}
+
             {/* Top Bar with Back Button & Header */}
             <header className="w-full max-w-7xl px-4 pt-4 sm:pt-6 pb-3 flex flex-col items-center relative flex-shrink-0">
                 <button 
@@ -608,7 +602,7 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
                         ARCADE SELECT
                     </h1>
                     <p className="text-slate-400 text-xs sm:text-sm mt-1.5">
-                        <strong className="text-cyan-300">11 Classic Games</strong> available. Choose any game below to play!
+                        <strong className="text-cyan-300">{ALL_GAMES.length} Classic Games</strong> available. Choose any game below to play!
                     </p>
                 </div>
 
@@ -624,7 +618,7 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
                                     : 'text-slate-300 hover:text-white hover:bg-slate-700/50'
                             }`}
                         >
-                            All (11)
+                            All ({ALL_GAMES.length})
                         </button>
                         <button
                             onClick={() => setSelectedCategory('action')}
@@ -721,6 +715,7 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
                                 id={game.id}
                                 index={idx}
                                 onClick={() => onSelect(game.id)}
+                                onShare={setShareId}
                                 onViewGuide={setSelectedGuideId}
                                 onViewPoster={setSelectedPosterId}
                             />

@@ -1,7 +1,9 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
+import Link from 'next/link';
+import FullscreenButton from '@/components/FullscreenButton';
 import { backgammonSvg, diceSvg } from '@/data/backgammonSvg';
 import {
     applyMove, BAR, computerMoves, legalMoves, OFF, opponent, pipCount, slot, startingPosition,
@@ -59,7 +61,7 @@ function Checker({ side }: { side: Side }) {
     return <img src={checkers[slot(side)]} alt="" draggable={false} className={styles.checker} />;
 }
 
-export function BackgammonGame({ onExit }: { onExit: () => void }) {
+export function BackgammonGame({ onExit }: { onExit?: () => void }) {
     const [mode, setMode] = useState<'local' | 'computer'>('local');
     const [match, setMatch] = useState(newMatch);
     const [selected, setSelected] = useState<number | null>(null);
@@ -179,7 +181,9 @@ export function BackgammonGame({ onExit }: { onExit: () => void }) {
         <main className={styles.page}>
             <div className={styles.shell}>
                 <header className={styles.header}>
-                    <button type="button" className={styles.control} onClick={onExit}><ArrowLeft size={16} /> Arcade</button>
+                    {onExit
+                        ? <button type="button" className={styles.control} onClick={onExit}><ArrowLeft size={16} /> Arcade</button>
+                        : <Link href="/" className={styles.control}><ArrowLeft size={16} /> Arcade</Link>}
                     <h1>Backgammon</h1>
                     <button type="button" className={styles.control} onClick={reset}><RotateCcw size={15} /> Restart</button>
                 </header>
@@ -255,12 +259,15 @@ export function BackgammonGame({ onExit }: { onExit: () => void }) {
                     </div>
                 </div>
 
-                <details className={styles.rules}>
-                    <summary>How to play</summary>
-                    <p>The higher opening die goes first and uses both dice. Ivory moves from point 24 toward 1. Garnet moves from 1 toward 24. Select a checker, then a highlighted point. Doubles give four moves.</p>
-                    <p>Two opposing checkers block a point. Landing on a single opposing checker sends it to the bar, and checkers on the bar must re-enter before any others move. Use as many dice as possible. If only one of two dice can be played, use the higher one when possible.</p>
-                    <p>Once all your checkers are in your last six points, select one and choose Bear off. Use its exact die or, if you have no checkers further back, a higher die. First to bear off all 15 wins. This is a single game without a doubling cube.</p>
-                </details>
+                <div className={styles.utilities}>
+                    <FullscreenButton className={styles.control} />
+                    <details className={styles.rules}>
+                        <summary>How to play</summary>
+                        <p>The higher opening die goes first and uses both dice. Ivory moves from point 24 toward 1. Garnet moves from 1 toward 24. Select a checker, then a highlighted point. Doubles give four moves.</p>
+                        <p>Two opposing checkers block a point. Landing on a single opposing checker sends it to the bar, and checkers on the bar must re-enter before any others move. Use as many dice as possible. If only one of two dice can be played, use the higher one when possible.</p>
+                        <p>Once all your checkers are in your last six points, select one and choose Bear off. Use its exact die or, if you have no checkers further back, a higher die. First to bear off all 15 wins. This is a single game without a doubling cube.</p>
+                    </details>
+                </div>
             </div>
         </main>
     );
