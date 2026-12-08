@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { OthelloBoard, OthelloDisc, OthelloMove, OthelloBrainStats } from '../types';
 
-import { createInitialBoard, getValidMoves, chooseOthelloMove } from '../utils/othello';
+import { createInitialBoard, getValidMoves, chooseOthelloMove, applyOthelloMove } from '../utils/othello';
 
 export { createInitialBoard, getFlippedDiscs, getValidMoves } from '../utils/othello';
 
@@ -233,11 +233,7 @@ export const useOthelloGame = () => {
         setIsAiThinking(false);
 
         setBoard(prevBoard => {
-            const nextBoard = prevBoard.map(row => [...row]);
-            nextBoard[move.row][move.col] = movingPlayer;
-            for (const pos of move.flipped) {
-                nextBoard[pos.row][pos.col] = movingPlayer;
-            }
+            const nextBoard = applyOthelloMove(prevBoard, move, movingPlayer);
 
             const nextPlayer: OthelloDisc = movingPlayer === 'B' ? 'W' : 'B';
             const nextMoves = getValidMoves(nextBoard, nextPlayer);

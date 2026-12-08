@@ -19,6 +19,7 @@ export default function ArcadeEntrance({ children }: { children: React.ReactNode
                     Share Arcade
                     <Share2 aria-hidden size={15} className="text-cyan-300" />
                 </button>
+                <a href="/locallink" className="mt-4 block w-fit rounded-lg py-2 font-sans text-sm font-semibold text-cyan-200 underline">Nearby Multiplayer</a>
                 {sharing && <ShareLinkDialog path="/" title={arcadeBrand.title} description={arcadeBrand.description}
                     image={arcadeBrand.preview} onClose={() => setSharing(false)} />}
             </div>

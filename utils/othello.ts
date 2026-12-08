@@ -64,7 +64,7 @@ const corners = [[0, 0], [0, 7], [7, 0], [7, 7]] as const;
 const opposite = (disc: OthelloDisc): OthelloDisc => disc === 'B' ? 'W' : 'B';
 const inside = (r: number, c: number) => r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
 
-function afterMove(board: OthelloBoard, move: OthelloMove, side: OthelloDisc) {
+export function applyOthelloMove(board: OthelloBoard, move: OthelloMove, side: OthelloDisc) {
     const next = board.map(row => row.slice());
     next[move.row][move.col] = side;
     for (const { row, col } of move.flipped) next[row][col] = side;
@@ -179,7 +179,7 @@ export function chooseOthelloMove(
         }
         let best = -Infinity;
         for (const move of ordered(position, legal)) {
-            const value = -search(afterMove(position, move, toMove), opponent, remaining - 1, empty - 1, -beta, -alpha);
+            const value = -search(applyOthelloMove(position, move, toMove), opponent, remaining - 1, empty - 1, -beta, -alpha);
             if (interrupted) return 0;
             best = Math.max(best, value);
             alpha = Math.max(alpha, value);
@@ -196,7 +196,7 @@ export function chooseOthelloMove(
         let candidate = best;
         const rootMoves = [best, ...moves.filter(move => move !== best)];
         for (const move of rootMoves) {
-            const score = -search(afterMove(board, move, side), opposite(side), horizon - 1, empties - 1, -Infinity, -value);
+            const score = -search(applyOthelloMove(board, move, side), opposite(side), horizon - 1, empties - 1, -Infinity, -value);
             if (interrupted) break;
             if (score > value) {
                 value = score;

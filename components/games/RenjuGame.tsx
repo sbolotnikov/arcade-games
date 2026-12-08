@@ -333,6 +333,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                         <option value="computer">Vs. Computer</option>
                         <option value="local">Two Players (Local)</option>
                     </select>
+                    <a href="/locallink#renju" className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
 
                     {/* AI Difficulty Selector */}
                     {!isTwoPlayer && <select

@@ -1,8 +1,10 @@
-const CACHE_VERSION = 'arcade-v4';
+const CACHE_VERSION = 'arcade-v5';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 
 const CORE_ASSETS = [
   '/',
+  '/locallink',
+  '/logo.jpg',
   '/site.webmanifest',
   '/favicon-16x16.png?v=3',
   '/favicon-32x32.png?v=3',
@@ -19,33 +21,49 @@ const CORE_ASSETS = [
   '/xonix_music.mp3',
 ];
 
+async function requiredAssets(cache) {
+  const urls = new Set(CORE_ASSETS);
+  for (const route of ['/', '/locallink']) {
+    const page = await cache.match(route);
+    if (!page) throw new Error('Missing application shell');
+    const html = await page.text();
+    for (const entry of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
+      const url = new URL(entry[1], self.location.origin);
+      if (url.origin === self.location.origin && url.pathname.startsWith('/_next/static/')) urls.add(url.href);
+    }
+  }
+  return [...urls];
+}
+
 async function cacheAppShell() {
   const cache = await caches.open(APP_CACHE);
   await cache.addAll(CORE_ASSETS);
-
-  // Next.js gives its generated bundles hashed names. Discover them from the
-  // rendered page so a new deployment can be cached without hardcoded paths.
-  const page = await cache.match('/');
-  if (!page) return;
-
-  const html = await page.text();
-  const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
-    .map((match) => new URL(match[1], self.location.origin))
-    .filter((url) => url.origin === self.location.origin)
-    .map((url) => url.href);
-
-  await Promise.allSettled(assetPaths.map((asset) => cache.add(asset)));
+  await cache.addAll((await requiredAssets(cache)).filter(url => url.startsWith(self.location.origin)));
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(cacheAppShell().then(() => self.skipWaiting()));
+self.addEventListener('install', event => {
+  // A waiting worker activates after clients close, including active matches.
+  event.waitUntil(cacheAppShell());
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'LOCALLINK_OFFLINE_CHECK' || !event.ports[0]) return;
+  event.waitUntil((async () => {
+    let ready = false;
+    try {
+      const cache = await caches.open(APP_CACHE);
+      const results = await Promise.all((await requiredAssets(cache)).map(url => cache.match(url)));
+      ready = results.every(Boolean);
+    } catch { /* incomplete cache */ }
+    event.ports[0].postMessage({ ready });
+  })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== APP_CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => /^arcade-v\d+-app$/.test(key) && key !== APP_CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });

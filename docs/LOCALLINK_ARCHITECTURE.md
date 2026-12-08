@@ -1,0 +1,22 @@
+﻿# LocalLink repository audit and implementation plan
+
+The production baseline builds without lint using Next 15.3.8, App Router, React 19 and TypeScript. The previous lint command requires ESLint, and there was no test script. Browser state uses React hooks and local storage. Scores and AI learning are local. No multiplayer backend or existing online matchmaking was found. PWA registration is production-only and the original worker caches the root, its referenced assets, and visited URLs.
+
+| Game | Start, board and rules | Turn/result/history | Existing modes, persistence and clocks |
+| --- | --- | --- | --- |
+| Chess | chess.js starts from its default position. Its legal moves and move application own all rules, including promotion, castling and en passant. | The board component reconstructs the engine from SAN history. Engine checkmate and draw predicates determine the result. Undo restores a prior history, with no redo. | Same device and heuristic AI. Match state is in memory. No clock. |
+| Checkers | The American variant starts with Black and 12 men per side on an 8×8 board. Men only capture forward, kings step/jump one diagonal, and capture is mandatory without a maximum-path requirement. | Equal-side jumps continue with a forced source and immediate removals. Crowning ends that turn. No legal moves or 80 quiet half-turns end play. Undo is in memory, with no redo. | Same device and AI in the shared strategy view. No persistent positions or clocks. |
+| Russian Checkers | The Russian variant starts with White on 8×8. Men capture either way, kings fly, any legal capture is allowed, and a crowning man can continue as a king. | Captured pieces stay on-board as blockers until the sequence ends. The engine tracks threefold repetition and 30 quiet half-turns. Shared strategy undo, no redo. | Same device and AI. No persistent positions or clocks. |
+| Othello | The 8×8 opening and all directional flips come from the existing utility. Black opens. Legal placement must flip at least one disc. | The hook auto-passes a blocked opponent and ends when neither side can move. History records placements and flip counts. The original mode exposes no undo or redo. | Local two-player and AI. AI learning/stats are retained, positions are in memory. No clock. |
+| Renju | A 15×15 matrix starts empty with Black to move. Existing play includes freestyle and a strict mode with Black foul checks and exact-five rules. No swap opening was found. | The hook validates occupied points and fouls, detects lines or a full board, and tracks moves with undo and no redo. | Local two-player and adaptive AI. AI learning is stored locally. No game clock. |
+
+Implementation order follows the requested gate. Build and exercise the standalone connection workflow with two real WebRTC browser peers before using it for matches. Reuse engine rules through adapters, then exercise Othello end-to-end, integrate the remaining boards, and verify recovery and offline launch. Keep the existing game modes in place.
+
+## Implemented boundaries
+
+- Transport configures native WebRTC and reports sanitized candidate types independently of game logic. Signaling compresses and frames offers and answers without any external service.
+- The connection singleton owns authenticated lifecycle, heartbeat, diagnostics and chat. The session singleton owns invitations, commits, recovery, clocks and local saves. React subscribes to these managers instead of owning the peer connection.
+- The adapter registry declares each ruleset and engine version. Othello and both Checkers variants reuse their utility engines. Chess replays SAN through chess.js. Renju's existing win and foul helpers were extracted intact so both solo and nearby play use one implementation.
+- The nearby board consumes a common board and legal-move view. The gallery and existing game screens link into the same dashboard. Existing local and AI gameplay stays in the original screens.
+- Match persistence replaces a single record in local storage before acknowledgement. This bounds transaction complexity and avoids storing live transport objects. Large or long-lived history should eventually migrate to IndexedDB.
+- The production service worker installs both document shells and their referenced bundle assets together. A waiting update does not force active clients to reload. Change the cache version when changing required production assets.
