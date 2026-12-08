@@ -1,5 +1,6 @@
 'use client';
 
+import ChessPawn from '@/components/ChessPawn';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
@@ -14,7 +15,7 @@ type BoardMove =
     | ({ game: 'checkers' } & CheckersMove);
 
 const chessPieces: Record<PieceSymbol, string> = {
-    k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
+    k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '',
 };
 const pieceNames: Record<PieceSymbol, string> = {
     k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn',
@@ -223,12 +224,12 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                                     className={`relative grid min-w-0 touch-manipulation select-none place-items-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-500 ${dark ? 'bg-teal-800' : 'bg-stone-200'} ${marked ? 'shadow-[inset_0_0_0_3px_rgba(251,191,36,0.55)]' : ''} ${activeSquare === index ? 'ring-4 ring-inset ring-amber-400' : ''}`}>
                                     {displayIndex % 8 === 0 && <span aria-hidden className={`pointer-events-none absolute left-0.5 top-0 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{8 - Math.floor(index / 8)}</span>}
                                     {displayIndex >= 56 && <span aria-hidden className={`pointer-events-none absolute bottom-0 right-0.5 text-[9px] font-bold ${dark ? 'text-teal-100' : 'text-teal-950'}`}>{files[index % 8]}</span>}
-                                    {piece && ('type' in piece ? (
+                                    {piece && ('type' in piece ? (piece.type === 'p' ? <ChessPawn white={piece.side === 'w'} /> : (
                                         <span aria-hidden className="pointer-events-none leading-none text-[clamp(1rem,min(8vw,8dvh),3rem)]"
                                             style={{ color: piece.side === 'w' ? '#fff8e5' : '#101827', WebkitTextStroke: piece.side === 'w' ? '1px #263245' : '1px #8796a4' }}>
                                             {chessPieces[piece.type]}
                                         </span>
-                                    ) : <CheckerDisc piece={piece} captured={checkers.pendingCaptures.includes(index)} />)}
+                                    )) : <CheckerDisc piece={piece} captured={checkers.pendingCaptures.includes(index)} />)}
                                     {target && <span aria-hidden className={`pointer-events-none absolute rounded-full ${piece ? 'size-4/5 border-4 border-amber-400' : 'size-1/4 bg-amber-400 ring-1 ring-slate-900/60'}`} />}
                                 </button>
                             );

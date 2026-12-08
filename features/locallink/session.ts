@@ -2,6 +2,7 @@
 import { connection, displayError } from './connection';
 import { clockSchema, journalSchema, headerSchema, outcomeSchema, type Clock, 
     type MatchConfig, type MatchHeader, type Outcome, type Packet, type Proposal, type Takeback, type WireMove } from './protocol';
+import { createDeal, extendedMove } from './raceAdapters';
 import { sha256 } from './signaling';
 import { z } from 'zod';
 
@@ -65,7 +66,8 @@ function initialClock(config: MatchConfig): Clock | undefined {
 
 function stableConfig(config: MatchConfig) { return JSON.stringify(configSchemaValues(config)); }
 function configSchemaValues(config: MatchConfig) {
-    return [config.game, config.engine, config.rules, config.hostColor, config.time, config.chat, config.takebacks];
+    const values = [config.game, config.engine, config.rules, config.hostColor, config.time, config.chat, config.takebacks];
+    return config.game === 'tile-rummy' ? [...values, config.deal, config.minimum ?? 30] : values;
 }
 function actorColor(header: MatchHeader, actor: string) {
     if (actor === header.host.id) return header.config.hostColor;
@@ -90,12 +92,15 @@ export async function applyTransaction(match: Match, proposal: Proposal, actor: 
         actorColor(header, actor) !== match.state.turn || log.some(entry => entry.id === proposal.id)) {
         throw new Error('That move is stale, out of turn, or already committed.');
     }
-    const move = adapter.legal(match.state, header.config).find(candidate => sameMove(candidate, proposal.move));
+    const offered = proposal.move;
+    const move = adapter.resolve ? adapter.resolve(match.state, offered)
+        : !extendedMove(offered).some(value => value !== null) &&
+            adapter.legal(match.state, header.config).find(candidate => sameMove(candidate, offered));
     if (!move) throw new Error('That move is not legal for this position.');
     if ((header.config.time !== 'untimed') !== Boolean(clock)) throw new Error('Move clock configuration differs.');
     const state = adapter.apply(match.state, move, header.config);
     const next = await sha256(JSON.stringify([match.hash, proposal.sequence, actor, move.to, move.from ?? null,
-        move.promotion ?? null, adapter.canonical(state)]));
+        move.promotion ?? null, ...(adapter.resolve ? [extendedMove(move)] : []), adapter.canonical(state)]));
     return { state, hash: next, lastMove: move,
         positions: header.config.takebacks
             ? [...match.positions, { state: match.state, lastMove: match.lastMove, clock: log.at(-1)?.clock ?? initialClock(header.config) }]
@@ -132,7 +137,7 @@ class SessionManager {
     private listeners = new Set<() => void>();
     private receiving?: Resume;
     private sending?: Match;
-    private outstanding?: string;
+    private outstanding?: Proposal;
     private inFlight = false;
     private clockAt = 0;
     private clockTimer?: ReturnType<typeof setInterval>;
@@ -196,6 +201,7 @@ class SessionManager {
     async invite(config: MatchConfig) {
         if (!this.isHost() || this.view.match || this.view.invite || this.view.resume || this.sending) return;
         const { profile: host, peer: guest } = this.peers();
+        if (config.game === 'tile-rummy') config = { ...config, deal: createDeal() };
         const adapter = adapterFor(config);
         const id = crypto.randomUUID();
         const initial = await sha256(JSON.stringify([id, stableConfig(config), host.id, guest.id,
@@ -243,7 +249,7 @@ class SessionManager {
         if (this.isHost()) await this.commit(match, proposal, profile.id);
         else {
             connection.send({ type: 'MOVE_PROPOSE', match: match.record.header.id, proposal });
-            this.outstanding = proposal.id;
+            this.outstanding = proposal;
             this.waitForAck();
         }
     }
@@ -274,8 +280,10 @@ class SessionManager {
                 return;
             }
             const setting = match.record.header.config.time;
-            const next = await applyTransaction(match, proposal, actor, clock);
-            if (clock && setting !== 'untimed' && (match.state.turn !== next.state.turn || next.state.result)) {
+            const adapter = adapterFor(match.record.header.config);
+            const authorized = { ...proposal, move: adapter.authorize?.(match.state, proposal.move) ?? proposal.move };
+            const next = await applyTransaction(match, authorized, actor, clock);
+            if (clock && setting !== 'untimed' && authorized.move.action !== 'roll' && (match.state.turn !== next.state.turn || next.state.result)) {
                 clock[match.state.turn] += clockSettings[setting][1];
             }
             this.assertParticipants(match.record.header);
@@ -284,7 +292,7 @@ class SessionManager {
             this.stopClock();
             this.update({ match: next, clock, notice: undefined, takeback: undefined });
             this.waitForAck();
-            connection.send({ type: 'MOVE_COMMIT', match: next.record.header.id, commit: { ...proposal, actor, next: next.hash, clock } });
+            connection.send({ type: 'MOVE_COMMIT', match: next.record.header.id, commit: { ...authorized, actor, next: next.hash, clock } });
         } finally { this.inFlight = false; }
     }
 
@@ -509,8 +517,13 @@ class SessionManager {
                 } else if (packet.type === 'MOVE_COMMIT' && !host) {
                     const entry = packet.commit;
                     try {
-                        if (entry.actor === match.record.header.guest.id && entry.id !== this.outstanding) {
-                            throw new Error('Commit did not correspond to your move.');
+                        if (entry.actor === match.record.header.guest.id) {
+                            const requested = this.outstanding?.move;
+                            const confirmed = entry.move.action === 'roll' ? { ...entry.move, roll: undefined } : entry.move;
+                            if (entry.id !== this.outstanding?.id || !requested || !sameMove(requested, confirmed) ||
+                                JSON.stringify(extendedMove(requested)) !== JSON.stringify(extendedMove(confirmed))) {
+                                throw new Error('Commit did not correspond to your move.');
+                            }
                         }
                         const next = await applyTransaction(match, entry, entry.actor, entry.clock);
                         if (next.hash !== entry.next) throw new Error('The resulting state hash differs.');
@@ -553,7 +566,7 @@ class SessionManager {
                     clearTimeout(this.ackTimer);
                     this.update({ pending: false });
                     this.startClock();
-                } else if (packet.type === 'MOVE_REJECT' && !host && packet.move === this.outstanding) {
+                } else if (packet.type === 'MOVE_REJECT' && !host && packet.move === this.outstanding?.id) {
                     this.outstanding = undefined;
                     clearTimeout(this.ackTimer);
                     this.update({ pending: false, notice: 'Your move was rejected. Check the current turn and try again.' });

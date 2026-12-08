@@ -190,3 +190,37 @@ export function computerMoves(position: Position, side: Side, dice: number[]): M
     return best;
 }
 
+
+export interface BackgammonMatch {
+    position: Position;
+    side: Side;
+    phase: 'opening' | 'roll' | 'move' | 'won';
+    rolled: number[];
+    dice: number[];
+    lastMove?: Move;
+    opening?: boolean;
+}
+
+export const newBackgammonMatch = (): BackgammonMatch => ({ position: startingPosition(), side: 1, phase: 'opening', rolled: [], dice: [] });
+
+export function rollBackgammon(match: BackgammonMatch, first: number, second: number): BackgammonMatch {
+    const opening = match.phase === 'opening';
+    return {
+        ...match, side: opening ? (first > second ? 1 : -1) : match.side,
+        phase: 'move', rolled: [first, second], dice: turnDice(first, second), opening, lastMove: undefined,
+    };
+}
+
+export function nextBackgammonTurn(match: BackgammonMatch): BackgammonMatch {
+    return { ...match, side: opponent(match.side), phase: 'roll', dice: [], rolled: [], opening: false };
+}
+
+export function playBackgammon(match: BackgammonMatch, move: Move): BackgammonMatch {
+    const position = applyMove(match.position, match.side, move);
+    const dice = match.dice.slice();
+    dice.splice(dice.indexOf(move.die), 1);
+    const updated = { ...match, position, dice, lastMove: move };
+    if (position.off[slot(match.side)] === 15) return { ...updated, phase: 'won' };
+    return dice.length ? updated : nextBackgammonTurn(updated);
+}
+

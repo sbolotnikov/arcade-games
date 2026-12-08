@@ -40,13 +40,25 @@ test('offline signaling rejects corruption, conflicting frames, and expired offe
     let result;
     for (const frame of frames.slice(0, -1).reverse()) result = reader.add(frame);
     assert.equal(result.value, encoded);
+    const compact = qrFrames(encoded, 'compact');
+    assert(compact.length < frames.length);
+    const legacy = new FrameCollector();
+    for (const frame of compact.slice().reverse()) result = legacy.add(frame);
+    assert.equal(result.value, encoded);
+    const partial = new FrameCollector();
+    assert.equal(partial.add(frames[1]).missing, 1);
+    assert.equal(partial.add(compact[0]), null);
 });
 
 test('a rendered QR frame decodes with the bundled scanner', async () => {
     const value = 'LL1.' + crypto.randomUUID() + '.test.' + base64(crypto.getRandomValues(new Uint8Array(530)));
     const frame = qrFrames(value)[0];
-    const png = await require('qrcode').toBuffer(frame, { scale: 8, errorCorrectionLevel: 'M' });
-    const { data, info } = await require('sharp')(png).toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const qrcode = require('qrcode');
+    const compact = qrFrames(value, 'compact')[0];
+    assert(qrcode.create(frame, { errorCorrectionLevel: 'M' }).modules.size <
+        qrcode.create(compact, { errorCorrectionLevel: 'M' }).modules.size);
+    const png = await qrcode.toBuffer(frame, { scale: 8, margin: 5, errorCorrectionLevel: 'M' });
+    const { data, info } = await require('sharp')(png).resize(225, 225, { kernel: 'nearest' }).blur(0.4).toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const decoded = require('jsqr')(new Uint8ClampedArray(data), info.width, info.height, { inversionAttempts: 'dontInvert' });
     assert.equal(decoded?.data, frame);
 });
@@ -154,4 +166,36 @@ test('Renju retains existing overline, double-three and double-four checks', () 
     assert.match(checkRenjuFoul(board, 7, 7).reason, /Double-Three/);
     board[7][5] = board[5][7] = 'B';
     assert.match(checkRenjuFoul(board, 7, 7).reason, /Double-Four/);
+});
+
+test('Backgammon rolls are committed by the authority and a legal checker move consumes its die', () => {
+    const game = games.find(item => item.id === 'backgammon');
+    const settings = config(game);
+    const initial = game.create(settings);
+    assert.throws(() => game.authorize(initial, { to: 0, action: 'roll', roll: [1, 2] }), /Invalid/);
+    assert.throws(() => game.resolve(initial, { to: 0, action: 'roll', roll: [2, 2] }), /not legal/);
+    const roll = game.authorize(initial, { to: 0, action: 'roll' });
+    assert.notEqual(roll.roll[0], roll.roll[1]);
+    const state = game.apply(initial, game.resolve(initial, roll), settings);
+    const move = game.legal(state, settings)[0];
+    assert.throws(() => game.resolve(state, { ...move, die: 7 }), /not legal/);
+    const next = game.apply(state, game.resolve(state, move), settings);
+    assert.equal(next.backgammon.dice.length, 1);
+});
+
+test('Tile Rummy validates distinct tiles, opening points and rack ownership', () => {
+    const game = games.find(item => item.id === 'tile-rummy');
+    const settings = { ...config(game), deal: Array.from({ length: 104 }, (_, id) => id), minimum: 30 };
+    const state = game.create(settings);
+    assert.equal(state.rummy.racks[0].length, 14);
+    assert.equal(state.rummy.racks[1].length, 14);
+    assert.throws(() => game.create({ ...settings, deal: settings.deal.map(() => 0) }), /Invalid/);
+    assert.throws(() => game.apply(state, { to: 0, action: 'meld', melds: [[0, 1, 2]] }, settings), /at least 30/);
+    assert.throws(() => game.apply(state, { to: 0, action: 'meld', melds: [[1, 1, 1]] }, settings), /once/);
+    assert.throws(() => game.apply(state, { to: 0, action: 'meld', melds: [[14, 15, 16]] }, settings), /own rack/);
+    const meld = game.resolve(state, { to: 0, action: 'meld', melds: [[9, 10, 11]] });
+    const next = game.apply(state, meld, settings);
+    assert.equal(next.rummy.racks[0].length, 11);
+    assert.deepEqual(next.rummy.table[0].map(tile => tile.id), [9, 10, 11]);
+    assert.equal(game.apply(next, { to: 0, action: 'draw' }, settings).rummy.racks[1].length, 15);
 });

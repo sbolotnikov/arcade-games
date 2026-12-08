@@ -28,7 +28,7 @@ Install the arcade PWA on both devices while online. Open **Nearby Multiplayer**
 3. On the host scan the guest's answer. Copy/paste and local pairing files also work when camera scanning is unavailable. Scan every frame if a code has multiple frames.
 4. Confirm the opponent and compare the verification code. The host selects a game and invites the guest, the guest accepts, and the host starts the match.
 
-Nearby play supports Chess, Checkers, Russian Checkers, Othello, and Renju. Players can return to the lobby after a match and play another game on the same connection. If a connection cannot recover, the original host can re-pair and select **Resume saved match**.
+Nearby play supports Chess, Checkers, Russian Checkers, Othello, Renju, Backgammon, and Tile Rummy. Players can return to the lobby after a match and play another game on the same connection. If a connection cannot recover, the original host can re-pair and select **Resume saved match**.
 
 WebRTC uses local host candidates, so a hotspot or guest network that isolates its clients can prevent connection. Try a shared Wi-Fi network. If camera permission is unavailable, use manual pairing. For a cold offline launch, verify the production app's cache before leaving internet coverage.
 

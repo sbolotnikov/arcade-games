@@ -3,6 +3,7 @@ import type { OthelloBoard, OthelloDisc, RenjuBoard, RenjuRuleMode } from '../..
 import { createInitialBoard, getValidMoves, applyOthelloMove } from '../../utils/othello';
 import { checkersDraw, checkersMoves, moveChecker, newCheckers, type CheckersPosition, type CheckersVariant } from '../../utils/checkers';
 import { BOARD_SIZE, checkRenjuFoul, checkWinAt, createInitialBoard as createRenju } from '../../utils/renju';
+import { backgammonAdapter, rummyAdapter } from './raceAdapters';
 import type { MatchConfig, WireMove } from './protocol';
 
 export type Color = 'black' | 'white';
@@ -21,9 +22,11 @@ export interface GameAdapter<State extends GameState = GameState> {
     version: string;
     rulesets: readonly string[];
     size: number;
-    boardStyle: 'othello' | 'strategy' | 'renju';
+    boardStyle: 'othello' | 'strategy' | 'renju' | 'backgammon' | 'rummy';
     create(config: MatchConfig): State;
     legal(state: State, config: MatchConfig): WireMove[];
+    authorize?(state: State, move: WireMove): WireMove;
+    resolve?(state: State, move: WireMove): WireMove;
     apply(state: State, move: WireMove, config: MatchConfig): State;
     canonical(state: State): unknown;
 }
@@ -152,7 +155,7 @@ const renjuAdapter: GameAdapter<RenjuState> = {
     canonical: state => [state.stones, state.turn, state.result],
 };
 
-export const games: GameAdapter[] = [othelloAdapter, chessAdapter, checkersAdapter('american'), checkersAdapter('russian'), renjuAdapter];
+export const games: GameAdapter[] = [othelloAdapter, chessAdapter, checkersAdapter('american'), checkersAdapter('russian'), renjuAdapter, backgammonAdapter, rummyAdapter];
 
 export function adapterFor(config: MatchConfig) {
     const adapter = games.find(game => game.id === config.game);

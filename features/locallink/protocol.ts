@@ -11,19 +11,25 @@ export const profileSchema = z.strictObject({
 });
 
 export const configSchema = z.strictObject({
-    game: z.enum(['othello', 'chess', 'checkers', 'russian-checkers', 'renju']),
+    game: z.enum(['othello', 'chess', 'checkers', 'russian-checkers', 'renju', 'backgammon', 'tile-rummy']),
     engine: z.string().min(1).max(64),
     rules: z.string().min(1).max(32),
     hostColor: z.enum(['black', 'white']),
     time: z.enum(['untimed', '5+0', '10+5']),
     chat: z.boolean(),
     takebacks: z.boolean().default(false),
+    deal: z.number().int().min(0).max(103).array().length(104).optional(),
+    minimum: z.union([z.literal(0), z.literal(10), z.literal(20), z.literal(30)]).optional(),
 });
 export type MatchConfig = z.infer<typeof configSchema>;
 export const moveSchema = z.strictObject({
     to: z.number().int().min(0).max(224),
     from: z.number().int().min(0).max(224).optional(),
     promotion: z.enum(['q', 'r', 'b', 'n']).optional(),
+    action: z.enum(['roll', 'pass', 'draw', 'meld']).optional(),
+    die: z.number().int().min(1).max(6).optional(),
+    roll: z.tuple([z.number().int().min(1).max(6), z.number().int().min(1).max(6)]).optional(),
+    melds: z.number().int().min(0).max(103).array().min(3).max(13).array().min(1).max(34).optional(),
 });
 export type WireMove = z.infer<typeof moveSchema>;
 const sequence = z.number().int().min(0).max(2048);

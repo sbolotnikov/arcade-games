@@ -37,6 +37,15 @@ async function transfer(host, guest) {
     const offer = await host.getByLabel('Outgoing pairing data').inputValue();
     assert.match(offer, /^LL1\./);
     await host.getByRole('img', { name: /Pairing QR frame/ }).waitFor();
+    assert.equal(await host.getByLabel('QR format').inputValue(), 'easy');
+    await host.getByRole('button', { name: 'Enlarge QR code' }).click();
+    const enlarged = host.getByRole('dialog', { name: 'Enlarged pairing QR code' });
+    await enlarged.getByRole('img', { name: /Pairing QR frame/ }).waitFor();
+    if (await enlarged.getByRole('button', { name: 'Next frame' }).count()) {
+        await enlarged.getByRole('button', { name: 'Next frame' }).click();
+        await enlarged.getByRole('img', { name: /Pairing QR frame 2/ }).waitFor();
+    }
+    await enlarged.getByRole('button', { name: 'Close enlarged QR' }).click();
     await guest.getByLabel('Paste host offer').fill(offer);
     await guest.getByRole('button', { name: 'Apply pairing data' }).click();
     const answer = await guest.getByLabel('Outgoing pairing data').inputValue();
@@ -92,6 +101,13 @@ async function verifyMoves(host, guest, count) {
         page.getByText(new RegExp('(?:^|[^0-9])' + count + ' committed actions$')).waitFor()));
 }
 
+async function verifyPawnColors(page) {
+    const white = page.getByRole('button', { name: /^e2, White/ }).locator('svg path');
+    const black = page.getByRole('button', { name: /^e7, Black/ }).locator('svg path');
+    assert.equal(await white.getAttribute('fill'), '#fff8e5');
+    assert.equal(await black.getAttribute('fill'), '#101827');
+}
+
 async function clickChess(page, from, to) {
     await page.getByRole('button', { name: new RegExp('^' + from + '(?:,|$)') }).click();
     await page.getByRole('button', { name: new RegExp('^' + to + '.*legal destination') }).click();
@@ -111,6 +127,51 @@ async function verifyResult(host, guest, expression) {
     assert.equal(results[0], results[1]);
 }
 
+async function assertSquareTracks(page, name) {
+    const board = page.getByRole('group', { name });
+    await board.waitFor();
+    const layout = await board.evaluate(element => {
+        const size = Math.sqrt(element.children.length - Number(Boolean(element.querySelector('svg'))));
+        const cells = [...element.querySelectorAll('button')];
+        return { rows: cells.filter((_, index) => index % size === 0).map(cell => cell.getBoundingClientRect().height),
+            width: cells[0].getBoundingClientRect().width };
+    });
+    assert(layout.rows.every(height => Math.abs(height - layout.rows[0]) <= 1));
+    assert(Math.abs(layout.width - layout.rows[0]) <= 1);
+}
+
+async function raceGames(host, guest) {
+    await startMatch(host, guest, 'backgammon', 'white');
+    await host.getByRole('button', { name: 'Opening roll' }).click();
+    await verifyMoves(host, guest, 1);
+    const boards = [host, guest].map(page => page.getByRole('group', { name: 'Backgammon board' }));
+    const first = await Promise.race(boards.map(async board => {
+        const source = board.locator('button:enabled').first();
+        await source.waitFor();
+        return { board, source };
+    }));
+    await first.source.click();
+    await first.board.getByRole('button', { name: /legal destination/ }).first().click();
+    await verifyMoves(host, guest, 2);
+    await resign(host);
+    await verifyResult(host, guest, /resignation/);
+    await host.getByRole('button', { name: 'Return to lobby' }).click();
+
+    await startMatch(host, guest, 'tile-rummy');
+    for (const page of [host, guest]) await page.getByRole('heading', { name: 'Your rack', exact: true }).waitFor();
+    await host.getByRole('button', { name: 'Draw and end turn' }).click();
+    await verifyMoves(host, guest, 1);
+    await guest.getByRole('button', { name: 'Draw and end turn' }).click();
+    await verifyMoves(host, guest, 2);
+    for (const page of [host, guest]) {
+        const rack = page.getByRole('heading', { name: 'Your rack', exact: true }).locator('..');
+        assert.equal(await rack.getByRole('button', { name: /^(Royal|Ruby|Azure|Jade|Amber) / }).count(), 15);
+    }
+    await resign(guest);
+    await verifyResult(host, guest, /resignation/);
+    console.log('Backgammon dice and movement, and Tile Rummy deals, draws and private rack display synchronized.');
+}
+
 async function moreGames(host, guest) {
     await resign(guest);
     await verifyResult(host, guest, /resignation/);
@@ -118,6 +179,8 @@ async function moreGames(host, guest) {
 
     await startMatch(host, guest, 'chess', 'white', '5+0', true);
     await Promise.all([host, guest].map(page => page.getByText(/Black 5:00.*White [45]:/).waitFor()));
+    await assertSquareTracks(host, 'Chess board');
+    await Promise.all([verifyPawnColors(host), verifyPawnColors(guest)]);
     await clickChess(host, 'f2', 'f3');
     await clickChess(guest, 'e7', 'e5');
     await verifyMoves(host, guest, 2);
@@ -141,6 +204,7 @@ async function moreGames(host, guest) {
     for (const game of ['checkers', 'russian-checkers']) {
         await startMatch(host, guest, game, game === 'checkers' ? 'black' : 'white');
         const displayName = game === 'checkers' ? 'Checkers' : 'Russian Checkers';
+        await assertSquareTracks(host, displayName + ' board');
         for (const page of [host, guest]) {
             const board = page.getByLabel(displayName + ' board', { exact: true });
             await board.locator('button:enabled').first().click();
@@ -154,17 +218,30 @@ async function moreGames(host, guest) {
     }
 
     await startMatch(host, guest, 'renju');
+    await host.setViewportSize({ width: 390, height: 760 });
+    await assertSquareTracks(host, 'Renju board');
     for (let step = 0; step < 5; step++) {
         await host.getByRole('button', { name: 'Row 8, column ' + (step + 4) + ', legal destination', exact: true }).click();
         if (step < 4) await guest.getByRole('button', { name: 'Row 9, column ' + (step + 1) + ', legal destination', exact: true }).click();
     }
     await verifyResult(host, guest, /Black wins.*Five in a row/);
+    const alignment = await host.getByRole('group', { name: 'Renju board' }).evaluate(board => {
+        const intersection = board.querySelector('[aria-label="Row 8, column 4, Black"] span').getBoundingClientRect();
+        const lines = board.querySelector('svg').getBoundingClientRect();
+        return Math.hypot(intersection.x + intersection.width / 2 - (lines.x + lines.width * 35 / 150),
+            intersection.y + intersection.height / 2 - (lines.y + lines.height / 2));
+    });
+    assert(alignment <= 1, 'Renju stones align with the intersection centers');
+    await host.setViewportSize({ width: 1280, height: 720 });
+    await host.getByRole('button', { name: 'Return to lobby' }).click();
+    await raceGames(host, guest);
     console.log('Chess, both Checkers variants and Renju synchronized. Clock, takeback, re-pair and saved history recovery passed.');
 
     await host.goto(origin);
     await host.getByRole('button', { name: /Desktop.*Big Screen/ }).click();
     await host.locator('#game-card-chess').getByRole('button', { name: 'Play', exact: true }).click();
     await host.getByLabel('Chess board', { exact: true }).waitFor();
+    await verifyPawnColors(host);
     await host.getByRole('combobox').first().selectOption('computer');
     await host.getByLabel('Chess board', { exact: true }).waitFor();
     console.log('The existing arcade Chess screen still opens in local and computer modes.');

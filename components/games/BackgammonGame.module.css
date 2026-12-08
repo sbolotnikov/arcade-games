@@ -332,3 +332,14 @@
         gap: 6px;
     }
 }
+
+.embedded {
+    display: grid;
+    width: min(100%, 720px);
+    margin-inline: auto;
+    gap: 12px;
+}
+
+.embedded > * {
+    grid-area: auto;
+}

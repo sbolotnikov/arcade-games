@@ -6,8 +6,8 @@ import Link from 'next/link';
 import FullscreenButton from '@/components/FullscreenButton';
 import { backgammonSvg, diceSvg } from '@/data/backgammonSvg';
 import {
-    applyMove, BAR, computerMoves, legalMoves, OFF, opponent, pipCount, slot, startingPosition,
-    turnDice, type Move, type Position, type Side,
+    BAR, computerMoves, legalMoves, OFF, pipCount, slot, newBackgammonMatch, rollBackgammon, nextBackgammonTurn, playBackgammon,
+    turnDice, type Move, type BackgammonMatch, type Side,
 } from '@/utils/backgammon';
 import styles from './BackgammonGame.module.css';
 
@@ -19,56 +19,32 @@ const bottomPoints = Array.from({ length: 12 }, (_, index) => 11 - index);
 const sideName = (side: Side) => side === 1 ? 'Ivory' : 'Garnet';
 const rollDie = () => 1 + Math.floor(Math.random() * 6);
 
-interface Match {
-    position: Position;
-    side: Side;
-    phase: 'opening' | 'roll' | 'move' | 'won';
-    rolled: number[];
-    dice: number[];
-    lastMove?: Move;
-    opening?: boolean;
+interface NearbyBackgammon {
+    match: BackgammonMatch;
+    canAct: boolean;
+    submit(action: 'roll' | 'pass' | Move): void;
 }
-
-const newMatch = (): Match => ({ position: startingPosition(), side: 1, phase: 'opening', rolled: [], dice: [] });
-
-function roll(match: Match): Match {
+function roll(match: BackgammonMatch) {
     const first = rollDie();
     let second = rollDie();
-    const opening = match.phase === 'opening';
-    if (opening) {
-        while (first === second) second = rollDie();
-    }
-    return {
-        ...match, side: opening ? (first > second ? 1 : -1) : match.side,
-        phase: 'move', rolled: [first, second], dice: turnDice(first, second), opening, lastMove: undefined,
-    };
-}
-
-function nextTurn(match: Match): Match {
-    return { ...match, side: opponent(match.side), phase: 'roll', dice: [], rolled: [], opening: false };
-}
-
-function play(match: Match, move: Move): Match {
-    const position = applyMove(match.position, match.side, move);
-    const dice = match.dice.slice();
-    dice.splice(dice.indexOf(move.die), 1);
-    const updated = { ...match, position, dice, lastMove: move };
-    if (position.off[slot(match.side)] === 15) return { ...updated, phase: 'won' };
-    return dice.length ? updated : nextTurn(updated);
+    while (match.phase === 'opening' && first === second) second = rollDie();
+    return rollBackgammon(match, first, second);
 }
 
 function Checker({ side }: { side: Side }) {
     return <img src={checkers[slot(side)]} alt="" draggable={false} className={styles.checker} />;
 }
 
-export function BackgammonGame({ onExit }: { onExit?: () => void }) {
+export function BackgammonGame({ onExit, nearby }: { onExit?: () => void; nearby?: NearbyBackgammon }) {
     const [mode, setMode] = useState<'local' | 'computer'>('local');
-    const [match, setMatch] = useState(newMatch);
+    const [localMatch, setMatch] = useState(newBackgammonMatch);
+    const match = nearby?.match ?? localMatch;
     const [selected, setSelected] = useState<number | null>(null);
     const [choices, setChoices] = useState<Move[]>([]);
     const [computerPlan, setComputerPlan] = useState<Move[] | null>(null);
     const { position, phase, side, dice, rolled, lastMove, opening } = match;
-    const computerTurn = mode === 'computer' && side === -1 && phase !== 'won';
+    const computerTurn = !nearby && mode === 'computer' && side === -1 && phase !== 'won';
+    const blocked = computerTurn || Boolean(nearby && !nearby.canAct);
     const moves = useMemo(() => phase === 'move' ? legalMoves(position, side, dice) : [],
         [position, side, dice, phase]);
     const activeSource = position.bar[slot(side)] && moves.length ? BAR : selected;
@@ -76,7 +52,7 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
     const label = computerTurn ? 'Computer' : sideName(side);
 
     function reset() {
-        setMatch(newMatch());
+        setMatch(newBackgammonMatch());
         setSelected(null);
         setChoices([]);
         setComputerPlan(null);
@@ -117,21 +93,22 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
         if (!advance) return;
         const timer = window.setTimeout(() => {
             if (phase === 'roll') setMatch(roll(match));
-            else if (move && moves.length) setMatch(play(match, move));
-            else setMatch(nextTurn(match));
+            else if (move && moves.length) setMatch(playBackgammon(match, move));
+            else setMatch(nextBackgammonTurn(match));
             setComputerPlan(move && computerPlan.length > 1 ? computerPlan.slice(1) : null);
         }, phase === 'roll' ? 620 : 450);
         return () => window.clearTimeout(timer);
     }, [computerTurn, phase, computerPlan, match, moves.length]);
 
     function commit(move: Move) {
-        setMatch(play(match, move));
+        if (nearby) nearby.submit(move);
+        else setMatch(playBackgammon(match, move));
         setSelected(null);
         setChoices([]);
     }
 
     function select(point: number) {
-        if (computerTurn || phase !== 'move') return;
+        if (blocked || phase !== 'move') return;
         const destinations = targets.filter(move => move.to === point);
         if (destinations.length === 1) {
             commit(destinations[0]);
@@ -145,9 +122,9 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
 
     function pointButton(point: number, row: number, index: number) {
         const count = position.points[point];
-        const source = !computerTurn && moves.some(move => move.from === point);
-        const target = !computerTurn && targets.some(move => move.to === point);
-        const selectedPoint = !computerTurn && activeSource === point;
+        const source = !blocked && moves.some(move => move.from === point);
+        const target = !blocked && targets.some(move => move.to === point);
+        const selectedPoint = !blocked && activeSource === point;
         return (
             <button type="button" key={point} style={{ gridRow: row, gridColumn: index + (index < 6 ? 1 : 2) }}
                 className={styles.point} data-bottom={row === 2} data-source={source}
@@ -175,11 +152,12 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
         : activeSource === null ? `${label} to move` : 'Choose a highlighted destination';
 
     const diceFaces = rolled.length ? turnDice(rolled[0], rolled[1]) : [];
-    const offTarget = !computerTurn && targets.some(move => move.to === OFF);
+    const offTarget = !blocked && targets.some(move => move.to === OFF);
 
     return (
-        <main className={styles.page}>
-            <div className={styles.shell}>
+        <div className={nearby ? 'text-amber-50' : styles.page}>
+            <div className={nearby ? styles.embedded : styles.shell}>
+                {!nearby && <>
                 <header className={styles.header}>
                     {onExit
                         ? <button type="button" className={styles.control} onClick={onExit}><ArrowLeft size={16} /> Arcade</button>
@@ -198,9 +176,11 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
                             <option value="computer">1 player vs computer</option>
                         </select>
                     </label>
+                    <a className={styles.control} href="/locallink#backgammon">Nearby Multiplayer</a>
                     <p role="status">{status}</p>
                 </div>
 
+                </>}
                 <div className={styles.scores}>
                     {([1, -1] as const).map(player => (
                         <section key={player} className={styles.score} data-active={phase !== 'opening' && side === player}
@@ -221,7 +201,7 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
                         {bottomPoints.map((point, index) => pointButton(point, 2, index))}
                         {([-1, 1] as const).map((player, index) => (
                             <div key={player} className={styles.bar} style={{ gridRow: index + 1 }}
-                                data-active={!computerTurn && side === player && activeSource === BAR}
+                                data-active={!blocked && side === player && activeSource === BAR}
                                 aria-label={`${sideName(player)} bar, ${position.bar[slot(player)]} checkers`}>
                                 <span>BAR</span>
                                 {position.bar[slot(player)] > 0 && <Checker side={player} />}
@@ -245,21 +225,23 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
                     <div className={styles.buttons}>
                         {choices.length > 1 ? choices.map(move =>
                             <button key={move.die} className={styles.action} type="button" onClick={() => commit(move)}>Use {move.die}</button>)
-                            : phase === 'won' ? <button className={styles.action} type="button" onClick={reset}>Play again</button>
+                            : phase === 'won' ? (!nearby && <button className={styles.action} type="button" onClick={reset}>Play again</button>)
                             : phase === 'opening' || phase === 'roll'
-                                ? <button className={styles.action} type="button" disabled={computerTurn} onClick={() => {
-                                    setMatch(roll(match));
+                                ? <button className={styles.action} type="button" disabled={blocked} onClick={() => {
+                                    if (nearby) nearby.submit('roll');
+                                    else setMatch(roll(match));
                                     setSelected(null);
                                 }}>{phase === 'opening' ? 'Opening roll' : 'Roll dice'}</button>
-                            : !moves.length ? <button className={styles.action} type="button" disabled={computerTurn} onClick={() => {
+                            : !moves.length ? <button className={styles.action} type="button" disabled={blocked} onClick={() => {
                                 setSelected(null);
-                                setMatch(nextTurn(match));
+                                if (nearby) nearby.submit('pass');
+                                else setMatch(nextBackgammonTurn(match));
                             }}>Pass turn</button>
                             : <button className={styles.action} type="button" disabled={!offTarget} onClick={() => select(OFF)}>Bear off</button>}
                     </div>
                 </div>
 
-                <div className={styles.utilities}>
+                {!nearby && <div className={styles.utilities}>
                     <FullscreenButton className={styles.control} />
                     <details className={styles.rules}>
                         <summary>How to play</summary>
@@ -267,8 +249,8 @@ export function BackgammonGame({ onExit }: { onExit?: () => void }) {
                         <p>Two opposing checkers block a point. Landing on a single opposing checker sends it to the bar, and checkers on the bar must re-enter before any others move. Use as many dice as possible. If only one of two dice can be played, use the higher one when possible.</p>
                         <p>Once all your checkers are in your last six points, select one and choose Bear off. Use its exact die or, if you have no checkers further back, a higher die. First to bear off all 15 wins. This is a single game without a doubling cube.</p>
                     </details>
-                </div>
+                </div>}
             </div>
-        </main>
+        </div>
     );
 }

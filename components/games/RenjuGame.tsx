@@ -461,7 +461,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                             <div 
                                 className="w-3.5 sm:w-5 flex-shrink-0 text-center font-mono font-bold text-[#451a03] text-[8px] sm:text-[10px] md:text-xs mr-0.5 sm:mr-1"
                                 style={{
-                                    height: 'min(calc(100vw - 38px), calc(100vh - 280px), 520px)',
+                                    height: 'min(calc(100vw - 44px), max(260px, calc(100dvh - 190px)), 680px)',
                                     display: 'grid',
                                     gridTemplateRows: 'repeat(15, minmax(0, 1fr))'
                                 }}
@@ -478,8 +478,8 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                         <div 
                             className="relative border border-[#451a03]/80 bg-amber-600/10 backdrop-blur-[1px] shadow-inner rounded-sm"
                             style={{
-                                width: 'min(calc(100vw - 38px), calc(100vh - 280px), 520px)',
-                                height: 'min(calc(100vw - 38px), calc(100vh - 280px), 520px)',
+                                width: 'min(calc(100vw - 44px), max(260px, calc(100dvh - 190px)), 680px)',
+                                height: 'min(calc(100vw - 44px), max(260px, calc(100dvh - 190px)), 680px)',
                                 display: 'grid',
                                 gridTemplateColumns: 'repeat(15, minmax(0, 1fr))',
                                 gridTemplateRows: 'repeat(15, minmax(0, 1fr))'
@@ -617,7 +617,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                             <div 
                                 className="hidden sm:grid w-5 flex-shrink-0 text-center font-mono font-bold text-[#451a03] text-[10px] md:text-xs ml-1"
                                 style={{
-                                    height: 'min(calc(100vw - 38px), calc(100vh - 280px), 520px)',
+                                    height: 'min(calc(100vw - 44px), max(260px, calc(100dvh - 190px)), 680px)',
                                     gridTemplateRows: 'repeat(15, minmax(0, 1fr))'
                                 }}
                             >

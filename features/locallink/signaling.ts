@@ -4,8 +4,9 @@ import { digest, identifier, VERSION } from './protocol';
 export const expiry = 10 * 60_000;
 const maxSdp = 28_000;
 const maxEncoded = 32_000;
-const chunkSize = 700;
-const maxFrames = Math.ceil(maxEncoded / chunkSize);
+const easyChunkSize = 260;
+const compactChunkSize = 700;
+const maxFrames = Math.ceil(maxEncoded / easyChunkSize);
 const encoder = new TextEncoder();
 const signalSchema = z.strictObject({
     version: z.literal(VERSION),
@@ -81,7 +82,8 @@ export async function decodeSignal(value: string): Promise<Signal> {
     return signal;
 }
 
-export function qrFrames(value: string) {
+export function qrFrames(value: string, mode: 'easy' | 'compact' = 'easy') {
+    const chunkSize = mode === 'easy' ? easyChunkSize : compactChunkSize;
     if (value.length <= chunkSize) return [value];
     const session = value.split('.')[1];
     const count = Math.ceil(value.length / chunkSize);
@@ -92,23 +94,33 @@ export function qrFrames(value: string) {
 export class FrameCollector {
     private session = '';
     private total = 0;
+    private frameSize = 0;
     private parts = new Map<number, string>();
 
     add(frame: string) {
-        if (frame.startsWith('LL1.') && frame.length <= chunkSize) return { value: frame, count: 1, total: 1 };
-        const match = /^LLF1\.([0-9a-f-]{36})\.(\d{1,2})\.(\d{1,2})\.([.A-Za-z0-9_-]{1,700})$/.exec(frame);
+        if (frame.startsWith('LL1.') && frame.length <= compactChunkSize) return { value: frame, count: 1, total: 1, missing: undefined };
+        const match = /^LLF1\.([0-9a-f-]{36})\.(\d{1,3})\.(\d{1,3})\.([.A-Za-z0-9_-]{1,700})$/.exec(frame);
         if (!match || !identifier.safeParse(match[1]).success) return null;
         const [, session, indexText, totalText, chunk] = match;
         const index = Number(indexText);
         const total = Number(totalText);
-        if (total < 2 || total > maxFrames || index < 1 || index > total ||
-            (index < total && chunk.length !== chunkSize)) return null;
+        if (total < 2 || total > maxFrames || index < 1 || index > total) return null;
+        if (index < total && chunk.length !== easyChunkSize && chunk.length !== compactChunkSize) return null;
+        const frameSize = this.frameSize || (index < total ? chunk.length : 0);
+        const lastSize = index === total ? chunk.length : this.parts.get(total)?.length;
+        if (frameSize && ((index < total && chunk.length !== frameSize) ||
+            (lastSize !== undefined && (lastSize > frameSize || (total - 1) * frameSize + lastSize > maxEncoded)) ||
+            (total - 1) * frameSize >= maxEncoded)) return null;
         if (this.session && (this.session !== session || this.total !== total)) return null;
         this.session = session;
         this.total = total;
+        this.frameSize = frameSize;
         if (this.parts.has(index) && this.parts.get(index) !== chunk) throw new Error('Conflicting QR frame. Restart scanning.');
         this.parts.set(index, chunk);
+        let missing = 1;
+        while (missing <= total && this.parts.has(missing)) missing++;
         return {
+            missing: missing <= total ? missing : undefined,
             count: this.parts.size,
             total,
             value: this.parts.size === total
