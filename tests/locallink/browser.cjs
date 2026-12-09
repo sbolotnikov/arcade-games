@@ -49,6 +49,15 @@ async function transfer(host, guest) {
     await guest.getByLabel('Paste host offer').fill(offer);
     await guest.getByRole('button', { name: 'Apply pairing data' }).click();
     const answer = await guest.getByLabel('Outgoing pairing data').inputValue();
+    await guest.evaluate(() => {
+        const peer = window.localLinkTestPeer;
+        if (!peer) throw new Error('Guest peer was not created');
+        Object.defineProperty(peer, 'connectionState', { configurable: true, value: 'failed' });
+        peer.dispatchEvent(new Event('connectionstatechange'));
+        delete peer.connectionState;
+    });
+    assert.equal(await guest.getByLabel('Outgoing pairing data').inputValue(), answer);
+    await guest.getByRole('button', { name: 'Host finished scanning' }).click();
     await host.getByLabel('Paste guest answer').fill(answer);
     await host.getByRole('button', { name: 'Apply pairing data' }).click();
 }
@@ -256,6 +265,15 @@ async function moreGames(host, guest) {
         const guest = await browser.newPage();
         host.setDefaultTimeout(30_000);
         guest.setDefaultTimeout(30_000);
+        await guest.addInitScript(() => {
+            const Peer = window.RTCPeerConnection;
+            window.RTCPeerConnection = class extends Peer {
+                constructor(config) {
+                    super(config);
+                    window.localLinkTestPeer = this;
+                }
+            };
+        });
         await Promise.all([checkPage(host, 'Host test'), checkPage(guest, 'Guest test')]);
         await transfer(host, guest);
         try {

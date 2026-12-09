@@ -103,8 +103,14 @@ export default function Dashboard() {
             </section>
             {view.signal && <section className={panel}>
                 <h2 className="font-bold">{view.role === 'host' ? 'Show this offer to the guest' : 'Show this answer to the host'}</h2>
-                <p className="text-sm text-slate-300">Scan every frame if the code spans multiple frames.</p>
+                <p className="text-sm text-slate-300">{view.role === 'guest'
+                    ? 'Keep this screen open while the host scans the answer. Show every numbered frame.'
+                    : 'Ask the guest to scan every frame, then scan the answer they show you.'}</p>
                 <OutgoingSignal key={view.signal} value={view.signal} />
+                {view.role === 'guest' && view.phase === 'Waiting for host' &&
+                    <button className={button + ' justify-self-start'} onClick={() => connection.answerScanned()}>
+                        Host finished scanning
+                    </button>}
             </section>}
             {(view.phase === 'Scanning offer' || view.phase === 'Waiting for guest') && <section className={panel}>
                 <h2 className="font-bold">{view.phase === 'Scanning offer' ? 'Receive the host offer' : 'Receive the guest answer'}</h2>

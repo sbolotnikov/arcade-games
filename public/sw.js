@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'arcade-v9';
+const CACHE_VERSION = 'arcade-v10';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 
 const CORE_ASSETS = [

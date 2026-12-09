@@ -142,7 +142,9 @@ class ConnectionManager {
                 },
                 change: () => {
                     if (current !== this.generation) return;
-                    if (this.transport?.diagnostics().peer === 'failed') {
+                    const phase = this.view.phase;
+                    if (this.transport?.diagnostics().peer === 'failed' &&
+                        (phase === 'Connected' || phase === 'Reconnecting')) {
                         this.reset('Failed', 'WebRTC could not reach the peer. Check hotspot isolation, then pair again.');
                     } else if (this.transport?.diagnostics().peer === 'disconnected' && this.view.phase === 'Connected') {
                         this.update({ phase: 'Reconnecting', error: 'The local network was interrupted.' });
@@ -207,7 +209,7 @@ class ConnectionManager {
             if (current !== this.generation) return;
             this.answer = signal;
             this.transcript = transcript;
-            this.deadline = Date.now() + 25_000;
+            this.deadline = Date.now() + 40_000;
             this.update({ phase: 'Connecting', signal: undefined });
             try {
                 await this.transport!.accept(signal);
@@ -215,6 +217,12 @@ class ConnectionManager {
                 if (current === this.generation) this.reset('Failed', 'The browser rejected this answer. Start a new pairing.');
             }
         }
+    }
+
+    answerScanned() {
+        if (this.view.role !== 'guest' || this.view.phase !== 'Waiting for host') return;
+        this.deadline = Math.min(this.answer!.expires, Date.now() + 40_000);
+        this.update({ phase: 'Connecting' });
     }
 
     private async open() {
@@ -343,7 +351,7 @@ class ConnectionManager {
         this.timer = setInterval(() => {
             if (this.deadline && Date.now() > this.deadline) {
                 this.reset('Failed', this.view.phase.startsWith('Waiting') ? 'Pairing expired. Create a fresh offer.' :
-                    'The peer did not respond. Check that both devices can reach each other on the Wi-Fi or hotspot.');
+                    'The answer was exchanged, but the peer did not respond. Keep both screens open, check local network permissions, or try a shared Wi-Fi network.');
             } else if (this.view.phase === 'Connected' || this.view.phase === 'Reconnecting') {
                 const elapsed = Date.now() - this.lastSeen;
                 if (elapsed > 40_000) this.reset('Disconnected', 'The peer stopped responding. Re-pair to reconnect.');

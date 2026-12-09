@@ -49,7 +49,10 @@ export class WebRTCTransport implements LocalLinkTransport {
     }
 
     async answer(offer: Signal): Promise<Signal> {
-        await this.peer.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
+        // Keep trickle ICE open while the other device is still scanning our answer.
+        const remoteSdp = /^a=ice-options:.*\btrickle\b/m.test(offer.sdp)
+            ? offer.sdp.replace(/^a=end-of-candidates\r?\n/gm, '') : offer.sdp;
+        await this.peer.setRemoteDescription({ type: 'offer', sdp: remoteSdp });
         await this.peer.setLocalDescription(await this.peer.createAnswer());
         return this.description('answer', offer.session, offer.expires);
     }
