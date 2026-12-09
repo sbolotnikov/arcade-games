@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Oldfashioned Arcade Games</string>
+    <string name="title_activity_main">Oldfashioned Arcade Games</string>
+    <string name="package_name">com.example.oldfashionedarcade</string>
+    <string name="custom_url_scheme">com.example.oldfashionedarcade</string>
+</resources>

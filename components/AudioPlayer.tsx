@@ -1,3 +1,4 @@
+import { onNativeActivity } from '@/features/platform/NativeRuntime';
 import React, { useRef, useEffect, useState } from 'react';
 
 interface AudioPlayerProps {
@@ -21,6 +22,8 @@ const VolumeOffIcon: React.FC = () => (
 
 const AudioPlayer: React.FC<AudioPlayerProps> = ({ src, isPlaying }) => {
     const audioRef = useRef<HTMLAudioElement>(null);
+    const [foreground, setForeground] = useState(true);
+    useEffect(() => onNativeActivity(setForeground), []);
     const [isMuted, setIsMuted] = useState(false);
     const [volume, setVolume] = useState(() => {
         const savedVolume = localStorage.getItem('arcade_volume');
@@ -33,13 +36,13 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ src, isPlaying }) => {
             audio.volume = volume;
             localStorage.setItem('arcade_volume', volume.toString());
             
-            if (isPlaying) {
+            if (isPlaying && foreground) {
                 audio.play().catch(() => { /* Autoplay was prevented. User needs to interact first. */ });
             } else {
                 audio.pause();
             }
         }
-    }, [isPlaying, volume, src]);
+    }, [isPlaying, foreground, volume, src]);
 
 
     const toggleMute = () => {

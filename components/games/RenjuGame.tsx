@@ -1,3 +1,4 @@
+import { nearbyPath } from '@/features/platform/runtime';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRenjuGame, BOARD_SIZE, COLS, ROWS, STAR_POINTS } from '../../hooks/useRenjuGame';
 import { useHighScores } from '../../hooks/useHighScores';
@@ -333,7 +334,7 @@ export const RenjuGame: React.FC<RenjuGameProps> = ({
                         <option value="computer">Vs. Computer</option>
                         <option value="local">Two Players (Local)</option>
                     </select>
-                    <a href="/locallink#renju" className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
+                    <a href={nearbyPath("renju")} className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
 
                     {/* AI Difficulty Selector */}
                     {!isTwoPlayer && <select

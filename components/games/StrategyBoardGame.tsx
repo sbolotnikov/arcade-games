@@ -1,5 +1,6 @@
 'use client';
 
+import { nearbyPath } from '@/features/platform/runtime';
 import ChessPawn from '@/components/ChessPawn';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
@@ -193,7 +194,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                             <option value="computer">Vs. Computer</option>
                         </select>
                     </label>
-                    <a href={`/locallink#${game}`} className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
+                    <a href={nearbyPath(game)} className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
                     {mode === 'computer' && (
                         <label className="flex min-h-11 items-center gap-2 text-sm">
                             Play as

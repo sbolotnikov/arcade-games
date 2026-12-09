@@ -1,5 +1,6 @@
 'use client';
 
+import { nearbyPath } from '@/features/platform/runtime';
 import { useEffect, useState } from 'react';
 
 import { colors, points, inOrder, newMatch, validMeld, playMelds, draw, commitTable, type Match, type Seat, type Tile } from '@/utils/tileRummy';
@@ -148,7 +149,7 @@ export function TileRummyGame({ onExit, nearby }: { onExit?: () => void; nearby?
                             <option value="computer">Vs. Computer</option>
                         </select>
                     </label>
-                    <a className="text-sm text-cyan-200 underline" href="/locallink#tile-rummy">Nearby Multiplayer</a>
+                    <a className="text-sm text-cyan-200 underline" href={nearbyPath("tile-rummy")}>Nearby Multiplayer</a>
                 </header>
                 <label className="flex items-center gap-2 text-sm">
                     Opening minimum

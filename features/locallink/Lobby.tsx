@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { nativeHaptic } from '@/features/platform/NativeRuntime';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import ChessPawn from '@/components/ChessPawn';
 import { BackgammonGame } from '@/components/games/BackgammonGame';
@@ -176,7 +177,10 @@ function NearbyBoard({ run }: { run(fn: () => unknown): Promise<void> }) {
             setSelected(null);
             run(() => session.move(moves[0]));
         } else if (moves.length > 1) setPromotion(moves);
-        else if (legal.some(move => move.from === cell)) setSelected(cell);
+        else if (legal.some(move => move.from === cell)) {
+            setSelected(cell);
+            nativeHaptic();
+        }
     }
 
     function requestRematch() {

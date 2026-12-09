@@ -1,5 +1,7 @@
 'use client';
 
+import { Share } from '@capacitor/share';
+import { mobileCapabilities, shareOrigin } from '@/features/platform/runtime';
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Share2, X } from 'lucide-react';
 
@@ -15,7 +17,7 @@ export default function ShareLinkDialog({ path, title, description, image, onClo
     const dialog = useRef<HTMLDialogElement>(null);
     const linkField = useRef<HTMLInputElement>(null);
     const [message, setMessage] = useState('');
-    const url = new URL(path, window.location.origin).href;
+    const url = new URL(path, shareOrigin()).href;
 
     useEffect(() => {
         dialog.current?.showModal();
@@ -34,7 +36,8 @@ export default function ShareLinkDialog({ path, title, description, image, onClo
 
     async function share() {
         try {
-            await navigator.share({ title, text: description, url });
+            if (mobileCapabilities().isNative) await Share.share({ title, text: description, url });
+            else await navigator.share({ title, text: description, url });
         } catch (error) {
             if (error instanceof DOMException && error.name === 'AbortError') return;
             await copyLink();
@@ -62,7 +65,7 @@ export default function ShareLinkDialog({ path, title, description, image, onClo
                     <button type="button" onClick={copyLink} className={button + ' bg-cyan-300 text-slate-950 hover:bg-cyan-200'}>
                         <Copy aria-hidden size={16} /> Copy link
                     </button>
-                    {typeof navigator.share === 'function' &&
+                    {(mobileCapabilities().isNative || typeof navigator.share === 'function') &&
                         <button type="button" onClick={share} className={button + ' border border-slate-600 hover:bg-slate-800'}>
                             <Share2 aria-hidden size={16} /> Share
                         </button>}

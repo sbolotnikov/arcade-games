@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 // @ts-ignore: side-effect import of global CSS
 import './global.css';
 import localFont from 'next/font/local'; 
+import NativeRuntime from '@/features/platform/NativeRuntime';
 import PwaRegistration from '@/components/PwaRegistration';
 import { arcadeBrand } from '@/data/arcadeBrand';
 
@@ -57,6 +58,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: '#0f172a',
+  viewportFit: process.env.NEXT_PUBLIC_ARCADE_NATIVE_BUILD === '1' ? 'cover' : undefined,
 };
 
 export default function RootLayout({
@@ -71,6 +73,7 @@ export default function RootLayout({
       >
         {children}
         <PwaRegistration />
+        <NativeRuntime />
       </body>
     </html>
   );

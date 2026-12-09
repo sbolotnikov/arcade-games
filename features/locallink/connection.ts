@@ -118,8 +118,8 @@ class ConnectionManager {
         this.update({ role });
         const current = this.generation;
         try {
-            if (!isSecureContext || typeof RTCPeerConnection === 'undefined' || typeof CompressionStream === 'undefined') {
-                throw new Error('LocalLink requires HTTPS, WebRTC and gzip support. Open the installed arcade in a current browser.');
+            if (!isSecureContext || typeof RTCPeerConnection === 'undefined' || !globalThis.crypto?.subtle) {
+                throw new Error('LocalLink requires a secure context, WebRTC and Web Crypto. Try a current browser or WebView.');
             }
             const identity = await getIdentity();
             if (current !== this.generation) return;

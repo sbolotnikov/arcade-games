@@ -1,3 +1,4 @@
+import { Gunzip, gzipSync } from 'fflate';
 import { z } from 'zod';
 import { digest, identifier, VERSION } from './protocol';
 
@@ -33,6 +34,21 @@ export async function sha256(text: string) {
 }
 
 async function transform(bytes: Uint8Array<ArrayBuffer>, decompress: boolean) {
+    if (!decompress && typeof CompressionStream === 'undefined') return gzipSync(bytes);
+    if (decompress && typeof DecompressionStream === 'undefined') {
+        const decoded = new Uint8Array(maxSdp * 2);
+        let size = 0;
+        const unzip = new Gunzip(chunk => {
+            if (size + chunk.length > decoded.length) throw new Error('Pairing data exceeds the size limit.');
+            decoded.set(chunk, size);
+            size += chunk.length;
+        });
+        // Feed small chunks to keep the amount expanded per callback bounded.
+        for (let start = 0; start < bytes.length; start += 128) {
+            unzip.push(bytes.subarray(start, start + 128), start + 128 >= bytes.length);
+        }
+        return decoded.subarray(0, size);
+    }
     const stream = new Blob([bytes]).stream().pipeThrough(decompress
         ? new DecompressionStream('gzip') : new CompressionStream('gzip'));
     const reader = stream.getReader();

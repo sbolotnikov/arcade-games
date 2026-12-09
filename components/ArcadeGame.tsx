@@ -1,3 +1,4 @@
+import { useNativeGameplay } from '@/features/platform/NativeRuntime';
 import TetrisGame from '@/components/games/TetrisGame';
 import SnakeGame from '@/components/games/SnakeGame';
 import DoodleJumpGame from '@/components/games/DoodleJumpGame';
@@ -28,6 +29,7 @@ interface ArcadeGameProps {
 }
 
 export default function ArcadeGame({ id, ...props }: ArcadeGameProps) {
+    useNativeGameplay(true);
     switch (id) {
         case 'tetris':
             return <TetrisGame {...props} />;

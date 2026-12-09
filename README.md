@@ -39,3 +39,7 @@ WebRTC uses local host candidates, so a hotspot or guest network that isolates i
 - After building, `yarn test:locallink:browser` runs the real two-context Chrome test.
 
 See [architecture](docs/LOCALLINK_ARCHITECTURE.md), [protocol](docs/LOCALLINK_PROTOCOL.md), [testing](docs/LOCALLINK_TESTING.md), [security](docs/LOCALLINK_SECURITY.md), and [limitations](docs/LOCALLINK_LIMITATIONS.md).
+
+## Android and iOS development
+
+The [Capacitor guide](docs/CAPACITOR.md) covers bundled offline builds, platform setup, signing, LocalLink compatibility, and the physical-device acceptance matrix. Use `yarn build:native` for the static bundle or `yarn cap:sync android` to rebuild and copy it into the Android project.

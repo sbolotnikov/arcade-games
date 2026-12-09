@@ -199,3 +199,40 @@ test('Tile Rummy validates distinct tiles, opening points and rack ownership', (
     assert.deepEqual(next.rummy.table[0].map(tile => tile.id), [9, 10, 11]);
     assert.equal(game.apply(next, { to: 0, action: 'draw' }, settings).rummy.racks[1].length, 15);
 });
+
+test('pairing gzip fallback interoperates with native CompressionStream payloads', async () => {
+    const signal = { version: VERSION, session: crypto.randomUUID(), expires: Date.now() + expiry,
+        type: 'offer', sdp: 'v=0\r\n' + 'local offer '.repeat(90) };
+    const regular = await encodeSignal(signal);
+    const { CompressionStream: compression, DecompressionStream: decompression } = globalThis;
+    try {
+        globalThis.CompressionStream = undefined;
+        globalThis.DecompressionStream = undefined;
+        assert.deepEqual(await decodeSignal(regular), signal);
+        const fallback = await encodeSignal(signal);
+        globalThis.DecompressionStream = decompression;
+        assert.deepEqual(await decodeSignal(fallback), signal);
+    } finally {
+        globalThis.CompressionStream = compression;
+        globalThis.DecompressionStream = decompression;
+    }
+});
+
+test('mobile capability reporting uses the Capacitor bridge and registered plugins', () => {
+    const { Capacitor } = require('@capacitor/core');
+    const { mobileCapabilities } = require('../../features/platform/runtime');
+    const originals = { getPlatform: Capacitor.getPlatform, isNativePlatform: Capacitor.isNativePlatform,
+        isPluginAvailable: Capacitor.isPluginAvailable };
+    try {
+        Capacitor.getPlatform = () => 'ios';
+        Capacitor.isNativePlatform = () => true;
+        Capacitor.isPluginAvailable = plugin => plugin === 'CapacitorBarcodeScanner';
+        const native = mobileCapabilities();
+        assert.equal(native.platform, 'ios');
+        assert.equal(native.nativeScanner, true);
+        assert.equal(native.keepAwake, false);
+        Capacitor.getPlatform = () => 'web';
+        Capacitor.isNativePlatform = () => false;
+        assert.equal(mobileCapabilities().nativeScanner, false);
+    } finally { Object.assign(Capacitor, originals); }
+});

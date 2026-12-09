@@ -1,5 +1,6 @@
 'use client';
 
+import { nearbyPath } from '@/features/platform/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
@@ -176,7 +177,7 @@ export function BackgammonGame({ onExit, nearby }: { onExit?: () => void; nearby
                             <option value="computer">1 player vs computer</option>
                         </select>
                     </label>
-                    <a className={styles.control} href="/locallink#backgammon">Nearby Multiplayer</a>
+                    <a className={styles.control} href={nearbyPath("backgammon")}>Nearby Multiplayer</a>
                     <p role="status">{status}</p>
                 </div>
 

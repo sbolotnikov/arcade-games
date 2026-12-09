@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Login from '@/components/Login';
 import ControlSelection from '@/components/ControlSelection';
 import GameSelection from '@/components/GameSelection';
+import { useNativeBack } from '@/features/platform/NativeRuntime';
 import ArcadeGame, { type ArcadeControls } from '@/components/ArcadeGame';
 
 const App: React.FC = () => {
@@ -45,6 +46,8 @@ const App: React.FC = () => {
         setSelectedGame(null);
         localStorage.removeItem('arcade_player');
     };
+
+    useNativeBack(Boolean(controlType), selectedGame ? handleBackToGames : handleBackToControls);
 
     if (!playerName) {
         return <Login onLogin={handleLogin} />;

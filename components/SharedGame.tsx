@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Play } from 'lucide-react';
+import { useNativeBack } from '@/features/platform/NativeRuntime';
 import ArcadeGame, { type ArcadeControls } from './ArcadeGame';
 import FullscreenButton from './FullscreenButton';
 
@@ -33,6 +34,7 @@ export default function SharedGame({ id, title, description, poster, unifiedCont
     }, []);
 
     const controlType = chosenControls ?? detectedControls;
+    useNativeBack(playing, () => setPlaying(false));
     if (playing) {
         return (
             <div className="h-dvh w-full overflow-hidden bg-slate-900 text-sm">

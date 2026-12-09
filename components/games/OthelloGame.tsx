@@ -1,3 +1,4 @@
+import { nearbyPath } from '@/features/platform/runtime';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useOthelloGame } from '../../hooks/useOthelloGame';
 import { useHighScores } from '../../hooks/useHighScores';
@@ -386,7 +387,7 @@ export const OthelloGame: React.FC<OthelloGameProps> = ({
                     <option value="computer">Vs. Computer</option>
                     <option value="local">Two Players (Local)</option>
                 </select>
-                    <a href="/locallink#othello" className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
+                    <a href={nearbyPath("othello")} className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
 
                 {/* AI Difficulty Selector */}
                 {!isTwoPlayer && <div className="flex items-center gap-2">

@@ -1,5 +1,7 @@
 ﻿'use client';
 
+import { mobileCapabilities, nativeBundle } from '@/features/platform/runtime';
+import { nativeHaptic, onNativeActivity, useNativeGameplay } from '@/features/platform/NativeRuntime';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { connection, displayError } from './connection';
 import { download, IncomingSignal, OutgoingSignal } from './Pairing';
@@ -12,6 +14,8 @@ const panel = 'grid gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4';
 export default function Dashboard() {
     const view = useSyncExternalStore(connection.subscribe, connection.getSnapshot, connection.getServerSnapshot);
     const match = useLocalMatch();
+    useNativeGameplay(Boolean(match.match && !match.match.state.result && !match.match.record.outcome));
+    const [platform, setPlatform] = useState<ReturnType<typeof mobileCapabilities>>();
     const [offline, setOffline] = useState('Checking cached assets…');
     const [text, setText] = useState('');
     const [notice, setNotice] = useState('');
@@ -21,6 +25,10 @@ export default function Dashboard() {
     const [secure, setSecure] = useState(false);
 
     function verifyOffline() {
+        if (nativeBundle || mobileCapabilities().isNative) {
+            setOffline('Using bundled arcade assets');
+            return;
+        }
         setOffline('Offline readiness has not been verified.');
         if (!navigator.serviceWorker?.controller) return;
         const channel = new MessageChannel();
@@ -35,7 +43,9 @@ export default function Dashboard() {
 
     useEffect(() => {
         connection.loadProfile();
-        setSecure(isSecureContext && typeof RTCPeerConnection !== 'undefined');
+        const runtime = mobileCapabilities();
+        setPlatform(runtime);
+        setSecure(runtime.secureContext && runtime.webRTC && Boolean(globalThis.crypto?.subtle));
         setTrusted(trustedPeers());
         verifyOffline();
         const worker = navigator.serviceWorker;
@@ -43,10 +53,18 @@ export default function Dashboard() {
         return () => worker?.removeEventListener('controllerchange', verifyOffline);
     }, []);
 
+    useEffect(() => onNativeActivity(active => {
+        if (active) {
+            try { connection.testPeer(); } catch { /* Existing heartbeat detects a lost channel. */ }
+        }
+    }), []);
+    useEffect(() => {
+        if (view.phase === 'Connected') nativeHaptic();
+    }, [view.phase]);
     const connected = view.phase === 'Connected';
     const idle = ['Idle', 'Closed', 'Failed', 'Disconnected'].includes(view.phase);
     const diagnostics = JSON.stringify({
-        ...view.diagnostics, candidatePair: view.candidatePair, app: 'LocalLink 1', workerControlled: offline === 'Offline Ready', secure, phase: view.phase, latencyMs: view.latency,
+        ...view.diagnostics, platform, candidatePair: view.candidatePair, app: 'LocalLink 1', workerControlled: offline === 'Offline Ready', secure, phase: view.phase, latencyMs: view.latency,
         uptimeSeconds: view.connectedAt ? Math.floor((Date.now() - view.connectedAt) / 1000) : undefined,
         offline, error: view.error, match: match.match?.record.header.id, committed: match.match?.record.log.length, paused: match.paused,
     }, null, 2);
@@ -78,7 +96,7 @@ export default function Dashboard() {
                 {idle ? <div className="flex flex-wrap gap-2">
                     <button className={button} disabled={!secure} onClick={() => connection.createOffer()}>Create Local Game</button>
                     <button className={button} disabled={!secure} onClick={() => connection.prepareGuest()}>Join Local Game</button>
-                    {!secure && <p className="w-full text-sm">Open the installed app or use a current browser over HTTPS.</p>}
+                    {!secure && <p className="w-full text-sm">This runtime needs a secure context with WebRTC and Web Crypto. Check Diagnostics for platform support.</p>}
                 </div> : <button className={button + ' justify-self-start'} onClick={() => connection.close()}>
                     {connected ? 'Disconnect' : 'Cancel pairing'}
                 </button>}

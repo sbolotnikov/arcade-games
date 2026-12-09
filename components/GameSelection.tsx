@@ -1,3 +1,4 @@
+import { nearbyPath } from '@/features/platform/runtime';
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -606,7 +607,7 @@ export const GameSelection: React.FC<GameSelectionProps> = ({ onSelect, onBack }
                     </p>
                 </div>
 
-                <a href="/locallink" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-cyan-400/35 px-4 text-sm font-bold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
+                <a href={nearbyPath()} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-cyan-400/35 px-4 text-sm font-bold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>
 
                 {/* Filter and Search Controls */}
                 <div className="w-full max-w-4xl mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 px-2">

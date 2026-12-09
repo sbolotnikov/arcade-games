@@ -1,5 +1,7 @@
 'use client';
 
+import { mobileCapabilities } from '@/features/platform/runtime';
+import { onNativeActivity } from '@/features/platform/NativeRuntime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
@@ -95,9 +97,59 @@ export function IncomingSignal({ label, submit }: { label: string; submit(value:
     const [error, setError] = useState('');
     const [progress, setProgress] = useState('');
     const [busy, setBusy] = useState(false);
+    const [nativeScanner, setNativeScanner] = useState(false);
+    const [nativeBusy, setNativeBusy] = useState(false);
+    const nativeCollector = useRef<FrameCollector>(undefined);
+    const mounted = useRef(false);
     const video = useRef<HTMLVideoElement>(null);
     const latestSubmit = useRef(submit);
     useEffect(() => { latestSubmit.current = submit; }, [submit]);
+    useEffect(() => {
+        mounted.current = true;
+        setNativeScanner(mobileCapabilities().nativeScanner);
+        const unsubscribe = onNativeActivity(active => { if (!active) setScanning(false); });
+        return () => {
+            mounted.current = false;
+            unsubscribe();
+        };
+    }, []);
+    async function scanNative() {
+        if (!nativeCollector.current) nativeCollector.current = new FrameCollector();
+        setNativeBusy(true);
+        setError('');
+        try {
+            const {
+                CapacitorBarcodeScanner, CapacitorBarcodeScannerTypeHint, CapacitorBarcodeScannerCameraDirection,
+                CapacitorBarcodeScannerAndroidScanningLibrary,
+            } = await import('@capacitor/barcode-scanner');
+            const response = await CapacitorBarcodeScanner.scanBarcode({
+                hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
+                cameraDirection: CapacitorBarcodeScannerCameraDirection.BACK,
+                cancelButtonAccessibilityLabel: 'Cancel native QR scan',
+                scanInstructions: 'Center the entire LocalLink QR frame.',
+                android: { scanningLibrary: CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
+            });
+            if (!mounted.current) return;
+            if (!response?.ScanResult) return;
+            const result = nativeCollector.current.add(response.ScanResult);
+            if (!result) {
+                setError('Wrong QR frame. Show the next frame for this pairing or reset scanned frames.');
+                return;
+            }
+            setProgress(`Scanned ${result.count} of ${result.total} frames${result.missing ? `. Show frame ${result.missing} next.` : ''}`);
+            if (result.value) {
+                nativeCollector.current = undefined;
+                await latestSubmit.current(result.value);
+            }
+        } catch (error) {
+            if (mounted.current) {
+                const message = error instanceof Error ? error.message : '';
+                if (!/cancel/i.test(message)) setError('Could not scan this frame. Check camera permission or use manual pairing.');
+            }
+        } finally {
+            if (mounted.current) setNativeBusy(false);
+        }
+    }
     useEffect(() => {
         if (!scanning) return;
         let active = true;
@@ -170,7 +222,16 @@ export function IncomingSignal({ label, submit }: { label: string; submit(value:
         finally { setBusy(false); }
     }
     return <section className="grid gap-2">
-        <button className={control} onClick={() => { setError(''); setProgress(''); setScanning(!scanning); }}>
+        {nativeScanner && <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={nativeBusy || scanning} className={control} onClick={() => void scanNative()}>
+                {nativeBusy ? 'Native scanner open' : 'Scan one frame with native camera'}
+            </button>
+            {progress && <button type="button" disabled={nativeBusy || scanning} className={control} onClick={() => {
+                nativeCollector.current = undefined;
+                setProgress('');
+            }}>Reset scanned frames</button>}
+        </div>}
+        <button disabled={nativeBusy} className={control} onClick={() => { setError(''); setProgress(''); setScanning(!scanning); }}>
             {scanning ? 'Stop camera' : 'Scan QR code'}
         </button>
         {scanning && <div className="grid gap-2">

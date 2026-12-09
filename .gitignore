@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Capacitor local output and signing
+/.native-export-previous/
+*.keystore
+*.jks
+*.mobileprovision
+*.p12

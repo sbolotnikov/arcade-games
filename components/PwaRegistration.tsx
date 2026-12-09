@@ -1,10 +1,11 @@
 'use client';
 
+import { mobileCapabilities, nativeBundle } from '@/features/platform/runtime';
 import { useEffect } from 'react';
 
 export default function PwaRegistration() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) {
+    if (nativeBundle || mobileCapabilities().isNative || process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) {
       return;
     }
 
