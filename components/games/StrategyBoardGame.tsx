@@ -1,6 +1,7 @@
 'use client';
 
 import { nearbyPath } from '@/features/platform/runtime';
+import { chooseCheckersMove, loadCheckersHabits, recordCheckersMove } from '@/utils/checkersAi';
 import ChessPawn from '@/components/ChessPawn';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
@@ -47,6 +48,7 @@ function chessMoveScore(move: Move) {
 export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => void }) {
     const variant = game === 'russian-checkers' ? 'russian' : 'american';
     const title = game === 'chess' ? 'Chess' : game === 'russian-checkers' ? 'Russian Checkers' : 'Checkers';
+    const [habits, setHabits] = useState(() => loadCheckersHabits(variant));
     const [mode, setMode] = useState<'local' | 'computer'>('local');
     const [playerSide, setPlayerSide] = useState<Side>(game === 'chess' ? 'w' : 'b');
     const [chessHistory, setChessHistory] = useState<string[]>([]);
@@ -109,40 +111,28 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     useEffect(() => {
         if (!computerTurn || !moves.length) return;
         const timer = window.setTimeout(() => {
-            let best = moves[0];
-            let bestScore = -Infinity;
-            for (const candidate of moves) {
-                let score: number;
-                if (candidate.game === 'chess') {
-                    score = chessMoveScore(candidate.move);
-                } else {
-                    const next = moveChecker(checkers, candidate);
-                    const replies = checkersMoves(next);
-                    const crowns = !checkers.board[candidate.from]?.king && next.board[candidate.to]?.king;
-                    score = (candidate.capture !== null ? 10 : 0) + (crowns ? 6 : 0);
-                    if (next.turn === turn) score += 8;
-                    else if (!replies.length) score += 100;
-                    else if (replies.some(reply => reply.capture === candidate.to)) score -= 9;
-                }
-                score += Math.random();
-                if (score > bestScore) {
-                    best = candidate;
-                    bestScore = score;
-                }
-            }
+            const checkersMove = game !== 'chess' ? chooseCheckersMove(checkers, habits) : undefined;
+            const best: BoardMove | undefined = game === 'chess'
+                ? moves.flatMap(move => move.game === 'chess' ? [{ move, score: chessMoveScore(move.move) + Math.random() }] : [])
+                    .sort((a, b) => b.score - a.score)[0]?.move
+                : checkersMove && { game: 'checkers', ...checkersMove };
+            if (!best) return;
             if (best.game === 'chess') setChessHistory(history => [...history, best.move.san]);
             else setCheckers(moveChecker(checkers, best));
             setLastMove(best);
         }, 300);
         return () => window.clearTimeout(timer);
-    }, [computerTurn, moves, checkers, turn]);
+    }, [computerTurn, moves, checkers, game, habits]);
 
     function play(move: BoardMove) {
         if (mode === 'local' || !forcedJump) {
             setUndoHistory(history => [...history, { chessHistory, checkers, lastMove }]);
         }
         if (move.game === 'chess') setChessHistory(history => [...history, move.move.san]);
-        else setCheckers(moveChecker(checkers, move));
+        else {
+            if (mode === 'computer') setHabits(recordCheckersMove(checkers, move, habits));
+            setCheckers(moveChecker(checkers, move));
+        }
         setLastMove(move);
         setSelected(null);
         setPromotion([]);
@@ -191,7 +181,7 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
                             reset();
                         }} className="min-h-11 rounded-lg border border-slate-600 bg-slate-900 px-2">
                             <option value="local">Two Players (Local)</option>
-                            <option value="computer">Vs. Computer</option>
+                            <option value="computer">{game === 'chess' ? 'Vs. Computer' : 'Vs. Adaptive Computer'}</option>
                         </select>
                     </label>
                     <a href={nearbyPath(game)} className="inline-flex min-h-11 items-center rounded-lg border border-cyan-300/35 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/10">Nearby Multiplayer</a>

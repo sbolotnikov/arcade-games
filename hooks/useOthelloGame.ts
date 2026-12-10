@@ -124,6 +124,14 @@ export const useOthelloGame = () => {
     const [isTraining, setIsTraining] = useState(false);
     const [moveHistory, setMoveHistory] = useState<{ player: OthelloDisc; row: number; col: number; flips: number }[]>([]);
 
+    const aiTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const brainRevision = useRef(0);
+    const [undoStack, setUndoStack] = useState<{
+        board: OthelloBoard; turn: OthelloDisc; lastMove: typeof lastMove;
+        passNotice: typeof passNotice; moveHistory: typeof moveHistory;
+        brain: OthelloBrainStats; brainRevision: number;
+    }[]>([]);
+
     const aiColor: OthelloDisc = playerColor === 'B' ? 'W' : 'B';
 
     // Count scores
@@ -232,57 +240,58 @@ export const useOthelloGame = () => {
         // Immediately cancel any thinking state
         setIsAiThinking(false);
 
-        setBoard(prevBoard => {
-            const nextBoard = applyOthelloMove(prevBoard, move, movingPlayer);
+        if (isTwoPlayer || movingPlayer === playerColor) {
+            const snapshot = { board, turn, lastMove, passNotice, moveHistory, brain: brainStats, brainRevision: brainRevision.current };
+            setUndoStack(previous => [...previous, snapshot]);
+        }
+        const nextBoard = applyOthelloMove(board, move, movingPlayer);
+        setBoard(nextBoard);
 
-            const nextPlayer: OthelloDisc = movingPlayer === 'B' ? 'W' : 'B';
-            const nextMoves = getValidMoves(nextBoard, nextPlayer);
+        const nextPlayer: OthelloDisc = movingPlayer === 'B' ? 'W' : 'B';
+        const nextMoves = getValidMoves(nextBoard, nextPlayer);
 
-            if (nextMoves.length > 0) {
-                setTurn(nextPlayer);
-                setPassNotice(null);
+        if (nextMoves.length > 0) {
+            setTurn(nextPlayer);
+            setPassNotice(null);
+        } else {
+            // Next player has no moves! Check if current movingPlayer has moves
+            const returnMoves = getValidMoves(nextBoard, movingPlayer);
+            if (returnMoves.length > 0) {
+                playTone('pass');
+                const passText = isTwoPlayer
+                    ? `${nextPlayer === 'B' ? 'Black' : 'White'} has no legal moves and passes!`
+                    : nextPlayer === playerColor
+                    ? 'You have no legal moves and must pass!'
+                    : 'AI has no legal moves and passes!';
+                setPassNotice(passText);
+                setTurn(movingPlayer);
             } else {
-                // Next player has no moves! Check if current movingPlayer has moves
-                const returnMoves = getValidMoves(nextBoard, movingPlayer);
-                if (returnMoves.length > 0) {
-                    playTone('pass');
-                    const passText = isTwoPlayer
-                        ? `${nextPlayer === 'B' ? 'Black' : 'White'} has no legal moves and passes!`
-                        : nextPlayer === playerColor
-                        ? 'You have no legal moves and must pass!'
-                        : 'AI has no legal moves and passes!';
-                    setPassNotice(passText);
-                    setTurn(movingPlayer);
-                } else {
-                    // Neither player can move -> GAME OVER!
-                    let bCount = 0;
-                    let wCount = 0;
-                    for (let r = 0; r < BOARD_SIZE; r++) {
-                        for (let c = 0; c < BOARD_SIZE; c++) {
-                            if (nextBoard[r][c] === 'B') bCount++;
-                            else if (nextBoard[r][c] === 'W') wCount++;
-                        }
+                // Neither player can move -> GAME OVER!
+                let bCount = 0;
+                let wCount = 0;
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if (nextBoard[r][c] === 'B') bCount++;
+                        else if (nextBoard[r][c] === 'W') wCount++;
                     }
-                    setIsGameOver(true);
-                    playTone('win');
-
-                    let resultMsg = '';
-                    if (bCount > wCount) {
-                        resultMsg = `Black Wins (${bCount} - ${wCount})!`;
-                    } else if (wCount > bCount) {
-                        resultMsg = `White Wins (${wCount} - ${bCount})!`;
-                    } else {
-                        resultMsg = `Stalemate Draw (${bCount} - ${wCount})!`;
-                    }
-                    setGameStatusMessage(resultMsg);
-
-                    // Trigger learning reinforcement
-                    if (!isTwoPlayer) applyReinforcementLearning(nextBoard, aiColor, playerColor);
                 }
-            }
+                setIsGameOver(true);
+                playTone('win');
 
-            return nextBoard;
-        });
+                let resultMsg = '';
+                if (bCount > wCount) {
+                    resultMsg = `Black Wins (${bCount} - ${wCount})!`;
+                } else if (wCount > bCount) {
+                    resultMsg = `White Wins (${wCount} - ${bCount})!`;
+                } else {
+                    resultMsg = `Stalemate Draw (${bCount} - ${wCount})!`;
+                }
+                setGameStatusMessage(resultMsg);
+
+                // Trigger learning reinforcement
+                if (!isTwoPlayer) applyReinforcementLearning(nextBoard, aiColor, playerColor);
+            }
+        }
 
         setLastMove({ row: move.row, col: move.col });
         setRecentlyFlipped(move.flipped);
@@ -301,7 +310,7 @@ export const useOthelloGame = () => {
             ...s,
             totalMovesLearned: s.totalMovesLearned + 1
         }));
-    }, [aiColor, playerColor, isTwoPlayer, applyReinforcementLearning, updateBrain]);
+    }, [aiColor, board, brainStats, lastMove, moveHistory, passNotice, turn, playerColor, isTwoPlayer, applyReinforcementLearning, updateBrain]);
 
     // Handle Player Click on cell
     const handleCellClick = useCallback((row: number, col: number) => {
@@ -323,7 +332,7 @@ export const useOthelloGame = () => {
 
         if (!isTwoPlayer && turn === aiColor) {
             setIsAiThinking(true);
-            const thinkTimer = setTimeout(() => {
+            const thinkTimer = aiTimer.current = setTimeout(() => {
                 const bestMove = chooseOthelloMove(board, aiColor, brainStats.weights, aiDifficulty);
                 
                 setIsAiThinking(false);
@@ -353,6 +362,7 @@ export const useOthelloGame = () => {
 
     // Self-Play AI Simulation for fast learning
     const simulateSelfPlay = useCallback((gamesCount: number = 5) => {
+        brainRevision.current++;
         setIsTraining(true);
         setTimeout(() => {
             let workingBoard = createInitialBoard();
@@ -384,6 +394,7 @@ export const useOthelloGame = () => {
 
     // Reset AI brain back to baseline
     const resetBrain = useCallback(() => {
+        brainRevision.current++;
         const fresh: OthelloBrainStats = {
             gamesPlayed: 0,
             aiWins: 0,
@@ -403,8 +414,27 @@ export const useOthelloGame = () => {
         setBrainStats(fresh);
     }, []);
 
+    const undoMove = () => {
+        const snapshot = undoStack.at(-1);
+        if (!snapshot || isTraining) return;
+        clearTimeout(aiTimer.current);
+        setUndoStack(previous => previous.slice(0, -1));
+        setBoard(snapshot.board);
+        setTurn(snapshot.turn);
+        setMoveHistory(snapshot.moveHistory);
+        setLastMove(snapshot.lastMove);
+        setPassNotice(snapshot.passNotice);
+        setRecentlyFlipped([]);
+        setIsAiThinking(false);
+        setIsGameOver(false);
+        setGameStatusMessage(null);
+        if (!isTwoPlayer && snapshot.brainRevision === brainRevision.current) updateBrain(() => snapshot.brain);
+    };
+
     // Start / Restart game
     const restartGame = useCallback(() => {
+        clearTimeout(aiTimer.current);
+        setUndoStack([]);
         setBoard(createInitialBoard());
         setTurn('B');
         setLastMove(null);
@@ -440,6 +470,8 @@ export const useOthelloGame = () => {
         setAiDifficulty,
         handleCellClick,
         restartGame,
+        canUndo: undoStack.length > 0 && !isTraining,
+        undoMove,
         simulateSelfPlay,
         resetBrain
     };

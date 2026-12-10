@@ -236,3 +236,17 @@ test('mobile capability reporting uses the Capacitor bridge and registered plugi
         assert.equal(mobileCapabilities().nativeScanner, false);
     } finally { Object.assign(Capacitor, originals); }
 });
+
+test('both Checkers computer players see a forced follow-up capture', () => {
+    const { checkersMoves, newCheckers } = require('../../utils/checkers');
+    const { chooseCheckersMove, recordCheckersMove } = require('../../utils/checkersAi');
+    for (const variant of ['american', 'russian']) {
+        const position = { ...newCheckers(variant), turn: 'b', board: Array(64).fill(null) };
+        for (const square of [17, 21]) position.board[square] = { side: 'b', king: false };
+        for (const square of [26, 30, 44]) position.board[square] = { side: 'w', king: false };
+        assert.equal(checkersMoves(position).length, 2);
+        assert.deepEqual(chooseCheckersMove(position), { from: 17, to: 35, capture: 26 });
+        const habits = recordCheckersMove(position, { from: 17, to: 24, capture: null }, { edge: 0.5, advance: 0.5 });
+        assert(habits.edge > 0.5);
+    }
+});

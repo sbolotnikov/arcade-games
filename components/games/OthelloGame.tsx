@@ -9,7 +9,8 @@ import PauseModal from '../PauseModal';
 import Leaderboard from '../Leaderboard';
 import { 
     Brain, 
-    RotateCcw, 
+    RotateCcw,
+    Undo2,
     ArrowLeft, 
     Pause, 
     Play, 
@@ -60,6 +61,8 @@ export const OthelloGame: React.FC<OthelloGameProps> = ({
         setAiDifficulty,
         handleCellClick,
         restartGame,
+        canUndo,
+        undoMove,
         simulateSelfPlay,
         resetBrain
     } = useOthelloGame();
@@ -412,7 +415,11 @@ export const OthelloGame: React.FC<OthelloGameProps> = ({
                 </div>}
 
                 {/* Match Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" disabled={!canUndo} onClick={undoMove} aria-label="Undo move"
+                        className="min-h-11 rounded-lg bg-slate-800 px-3 font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 inline-flex items-center gap-1.5">
+                        <Undo2 size={16} /> Undo
+                    </button>
                     <button
                         onClick={restartGame}
                         className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-lg transition-colors flex items-center gap-1.5"
@@ -486,7 +493,11 @@ export const OthelloGame: React.FC<OthelloGameProps> = ({
                             <Leaderboard scores={highScores} />
                         </div>
 
-                        <div className="flex items-center gap-3 w-full">
+                        <div className="flex flex-wrap items-center gap-3 w-full">
+                            <button type="button" disabled={!canUndo} onClick={undoMove} aria-label="Undo move"
+                                className="min-h-11 rounded-xl border border-slate-600 px-3 text-xs font-bold text-slate-100 hover:bg-slate-800 disabled:opacity-40">
+                                Undo
+                            </button>
                             <button
                                 onClick={() => setIsBrainModalOpen(true)}
                                 className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold rounded-xl border border-cyan-500/30 transition-all text-xs flex items-center justify-center gap-1.5"

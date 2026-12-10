@@ -256,6 +256,36 @@ async function moreGames(host, guest) {
     console.log('The existing arcade Chess screen still opens in local and computer modes.');
 }
 
+async function verifyOthelloUndo(browser) {
+    const page = await browser.newPage();
+    try {
+        await page.goto(origin + '/games/othello');
+        await page.getByRole('button', { name: 'Play', exact: true }).click();
+        await page.getByRole('button', { name: 'Skip to Game' }).click();
+        const undo = page.getByRole('button', { name: 'Undo move' });
+        const emptyOpening = page.locator('[id^="othello-cell-"]');
+        const discs = emptyOpening.locator('svg');
+        const count = number => page.waitForFunction(expected =>
+            document.querySelectorAll('[id^="othello-cell-"] svg').length === expected, number);
+        assert.equal(await undo.isEnabled(), false);
+        await page.getByLabel('Game mode').selectOption('local');
+        await emptyOpening.and(page.locator('button:enabled')).first().click();
+        await count(5);
+        await undo.click();
+        await count(4);
+        await page.getByLabel('Game mode').selectOption('computer');
+        await emptyOpening.and(page.locator('button:enabled')).first().click();
+        await count(6);
+        await undo.click();
+        await count(4);
+        assert.equal(await discs.count(), 4);
+        assert.equal(await undo.isEnabled(), false);
+        console.log('Othello Undo restores the board in local and computer play.');
+    } finally {
+        await page.close();
+    }
+}
+
 (async () => {
     let browser;
     try {
@@ -294,7 +324,7 @@ async function moreGames(host, guest) {
         await host.getByRole('log').getByText('Guest to host', { exact: false }).waitFor();
         await host.getByRole('status').filter({ hasText: /Connected.*ms/ }).waitFor();
         console.log('Offline cold navigation, signed WebRTC pairing, QR rendering, bidirectional chat and latency passed.');
-        try { await playOthello(host, guest); await moreGames(host, guest); } catch (error) {
+        try { await playOthello(host, guest); await moreGames(host, guest); await verifyOthelloUndo(browser); } catch (error) {
             console.error((await host.locator('main').innerText()).slice(0, 1000));
             console.error((await guest.locator('main').innerText()).slice(0, 1000));
             throw error;
