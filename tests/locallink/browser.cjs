@@ -111,8 +111,8 @@ async function verifyMoves(host, guest, count) {
 }
 
 async function verifyPawnColors(page) {
-    const white = page.getByRole('button', { name: /^e2, White/ }).locator('svg path');
-    const black = page.getByRole('button', { name: /^e7, Black/ }).locator('svg path');
+    const white = page.getByRole('button', { name: /^e2, White/ }).locator('svg path:first-child');
+    const black = page.getByRole('button', { name: /^e7, Black/ }).locator('svg path:first-child');
     assert.equal(await white.getAttribute('fill'), '#fff8e5');
     assert.equal(await black.getAttribute('fill'), '#101827');
 }
