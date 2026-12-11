@@ -253,12 +253,23 @@ async function moreGames(host, guest) {
     await verifyPawnColors(host);
     await host.getByRole('combobox').first().selectOption('computer');
     await host.getByLabel('Chess board', { exact: true }).waitFor();
-    console.log('The existing arcade Chess screen still opens in local and computer modes.');
+    await host.getByLabel('Play as').selectOption('b');
+    await host.getByText('Black to move', { exact: true }).waitFor();
+    console.log('The arcade Chess computer played its opening move.');
 }
 
 async function verifyOthelloUndo(browser) {
     const page = await browser.newPage();
     try {
+        await page.goto(origin + '/games/chess');
+        await page.getByRole('button', { name: 'Play', exact: true }).click();
+        await page.getByRole('combobox').first().selectOption('computer');
+        const worker = page.waitForEvent('worker', { timeout: 5000 });
+        await page.getByLabel('Play as').selectOption('b');
+        await worker;
+        await page.getByText('Black to move', { exact: true }).waitFor();
+        console.log('Chess searched and played its opening move with a background worker.');
+
         await page.goto(origin + '/games/othello');
         await page.getByRole('button', { name: 'Play', exact: true }).click();
         await page.getByRole('button', { name: 'Skip to Game' }).click();

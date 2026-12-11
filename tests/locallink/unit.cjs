@@ -250,3 +250,29 @@ test('both Checkers computer players see a forced follow-up capture', () => {
         assert(habits.edge > 0.5);
     }
 });
+
+test('Chess computer finds a mate and leaves the search position intact', () => {
+    const { Chess } = require('chess.js');
+    const { chooseChessMove } = require('../../utils/chessAi');
+    const game = new Chess();
+    ['f3', 'e5', 'g4'].forEach(move => game.move(move));
+    const original = game.fen();
+    assert.equal(chooseChessMove(game), 'Qh4#');
+    assert.equal(game.fen(), original);
+    assert.deepEqual(game.history(), ['f3', 'e5', 'g4']);
+});
+
+test('Chess computer sees the checkmate threat before moving', () => {
+    const { Chess } = require('chess.js');
+    const { chooseChessMove } = require('../../utils/chessAi');
+    const game = new Chess();
+    ['f3', 'e5'].forEach(move => game.move(move));
+    const before = game.fen();
+    game.move('g4');
+    assert(game.moves().includes('Qh4#'));
+    game.undo();
+    const reply = chooseChessMove(game);
+    assert.equal(game.fen(), before);
+    game.move(reply);
+    assert(!game.moves().some(move => move.endsWith('#')));
+});

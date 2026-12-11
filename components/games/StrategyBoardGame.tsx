@@ -2,6 +2,7 @@
 
 import { nearbyPath } from '@/features/platform/runtime';
 import { chooseCheckersMove, loadCheckersHabits, recordCheckersMove } from '@/utils/checkersAi';
+import { chooseChessMove } from '@/utils/chessAi';
 import ChessPawn from '@/components/ChessPawn';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
@@ -22,28 +23,10 @@ const chessPieces: Record<PieceSymbol, string> = {
 const pieceNames: Record<PieceSymbol, string> = {
     k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn',
 };
-const pieceValues: Record<PieceSymbol, number> = { k: 0, q: 900, r: 500, b: 330, n: 320, p: 100 };
 const files = 'abcdefgh';
 const squareName = (index: number) => `${files[index % 8]}${8 - Math.floor(index / 8)}`;
 const squareIndex = (square: Square) => (8 - Number(square[1])) * 8 + files.indexOf(square[0]);
 const sideName = (side: Side) => side === 'w' ? 'White' : 'Black';
-
-function chessMoveScore(move: Move) {
-    const next = new Chess(move.after);
-    if (next.isCheckmate()) return 100_000;
-    if (next.isDraw()) return 0;
-    const balance = next.board().flat().reduce((sum, piece) => {
-        if (!piece) return sum;
-        return sum + pieceValues[piece.type] * (piece.color === move.color ? 1 : -1);
-    }, 0);
-    const replyCost = Math.max(0, ...next.moves({ verbose: true }).map(reply =>
-        reply.san.endsWith('#') ? 100_000 : (reply.captured ? pieceValues[reply.captured] : 0)
-    ));
-    const col = files.indexOf(move.to[0]);
-    const row = Number(move.to[1]) - 1;
-    const center = 7 - Math.abs(3.5 - col) - Math.abs(3.5 - row);
-    return balance - replyCost + center * 3 + (move.piece === 'n' || move.piece === 'b' ? 4 : 0);
-}
 
 export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => void }) {
     const variant = game === 'russian-checkers' ? 'russian' : 'american';
@@ -109,17 +92,54 @@ export function StrategyBoardGame({ game, onExit }: { game: Game; onExit: () => 
     }
 
     useEffect(() => {
-        if (!computerTurn || !moves.length) return;
-        const timer = window.setTimeout(() => {
-            const checkersMove = game !== 'chess' ? chooseCheckersMove(checkers, habits) : undefined;
-            const best: BoardMove | undefined = game === 'chess'
-                ? moves.flatMap(move => move.game === 'chess' ? [{ move, score: chessMoveScore(move.move) + Math.random() }] : [])
-                    .sort((a, b) => b.score - a.score)[0]?.move
-                : checkersMove && { game: 'checkers', ...checkersMove };
-            if (!best) return;
-            if (best.game === 'chess') setChessHistory(history => [...history, best.move.san]);
-            else setCheckers(moveChecker(checkers, best));
+        if (!computerTurn || game !== 'chess' || !moves.length) return;
+        let worker: Worker | undefined;
+        let fallbackTimer: number | undefined;
+        let completed = false;
+        function finish(san?: string) {
+            if (completed) return;
+            const best = moves.find(move => move.game === 'chess' && move.move.san === san);
+            if (best?.game !== 'chess') return;
+            completed = true;
+            worker?.terminate();
+            window.clearTimeout(fallbackTimer);
+            setChessHistory(history => [...history, best.move.san]);
             setLastMove(best);
+        }
+        function fallback() {
+            if (completed) return;
+            worker?.terminate();
+            window.clearTimeout(fallbackTimer);
+            const position = new Chess();
+            chessHistory.forEach(move => position.move(move));
+            finish(chooseChessMove(position, 125));
+        }
+        try {
+            worker = new Worker(new URL('../../utils/chessAi.worker.ts', import.meta.url));
+            worker.onmessage = ({ data }: MessageEvent<string | undefined>) => {
+                if (data) finish(data);
+                else fallback();
+            };
+            worker.onerror = fallback;
+            worker.postMessage(chessHistory);
+            fallbackTimer = window.setTimeout(fallback, 2200);
+        } catch {
+            fallbackTimer = window.setTimeout(fallback, 0);
+        }
+        return () => {
+            completed = true;
+            worker?.terminate();
+            window.clearTimeout(fallbackTimer);
+        };
+    }, [computerTurn, game, moves, chessHistory]);
+
+    useEffect(() => {
+        if (!computerTurn || game === 'chess' || !moves.length) return;
+        const timer = window.setTimeout(() => {
+            const best = chooseCheckersMove(checkers, habits);
+            if (!best) return;
+            setCheckers(moveChecker(checkers, best));
+            setLastMove({ game: 'checkers', ...best });
         }, 300);
         return () => window.clearTimeout(timer);
     }, [computerTurn, moves, checkers, game, habits]);
